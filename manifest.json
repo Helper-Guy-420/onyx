@@ -1,0 +1,6 @@
+{
+  "version": "1.1.0",
+  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.1.0.zip.b64",
+  "sha256": "caa5d7030520c455b12fc77875e768086aa65a50dd95014eb9c9625b1637523e",
+  "notes": "Zero-interaction auto-update, report dedupe, Eternal finding filter, custom headers"
+}

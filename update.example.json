@@ -1,0 +1,5 @@
+{
+  "manifest_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/manifest.json",
+  "auto_update": true,
+  "check_interval_hours": 24
+}

@@ -1,0 +1,210 @@
+"""Onyx command-line interface.
+
+  python3 -m onyx validate-scope --scope scope.json
+  python3 -m onyx run --scope scope.json --target https://example.com [--dry-run]
+  python3 -m onyx enum-local --scope scope.json
+
+Every run writes a timestamped folder under --out (default ./onyx-runs)
+containing audit.jsonl, evidence/, and report.md.
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+from . import __version__
+from .audit import AuditLog
+from .checkpoints import Checkpointer
+from .crawler import Crawler
+from .privesc import collect_local_enumeration
+from .report import generate_report
+from .scope import Scope, ScopeError
+from .tools import run_all_tools
+from .updater import check_and_maybe_update, maybe_auto_update
+
+
+def _run_dir(out: str) -> Path:
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    path = Path(out) / stamp
+    (path / "evidence").mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def _load_scope_or_exit(path: str) -> Scope:
+    try:
+        return Scope.load(path)
+    except ScopeError as exc:
+        print(f"Onyx refused to run: {exc}", file=sys.stderr)
+        raise SystemExit(2)
+
+
+def cmd_validate_scope(args) -> int:
+    scope = _load_scope_or_exit(args.scope)
+    print(f"Scope OK: {scope.program}")
+    print(f"  authorized: {', '.join(scope.authorized_targets)}")
+    print(f"  exclusions: {', '.join(scope.exclusions) or '(none)'}")
+    print(f"  window: {scope.start_date or '—'} to {scope.end_date or '—'}")
+    if args.target:
+        allowed, reason = scope.check(args.target)
+        print(f"  target {args.target}: {'ALLOWED' if allowed else 'REFUSED'} ({reason})")
+        return 0 if allowed else 1
+    return 0
+
+
+def cmd_run(args) -> int:
+    scope = _load_scope_or_exit(args.scope)
+    allowed, reason = scope.check(args.target)
+    if not allowed:
+        print(f"Onyx refused to run: target out of scope — {reason}", file=sys.stderr)
+        return 2
+
+    run_dir = _run_dir(args.out)
+    started = datetime.now(timezone.utc).isoformat()
+    with AuditLog(run_dir / "audit.jsonl") as audit:
+        audit.log("run_start", version=__version__, target=args.target,
+                  scope=scope.summary(), dry_run=args.dry_run)
+        audit.log("scope_check", target=args.target, allowed=True, reason=reason)
+        checkpointer = Checkpointer(scope, audit, dry_run=args.dry_run)
+
+        run = {"target": args.target, "scope": scope.summary(),
+               "started_at": started, "audit_log": str(run_dir / "audit.jsonl")}
+
+        if args.dry_run:
+            print("Dry run — plan only, no network traffic:")
+            print(f"  1. Crawl {args.target} (same-host, max {args.max_pages} pages, "
+                  f"delay {args.delay}s) [checkpoint: crawl]")
+            print("  2. nmap service/version scan of the target host [checkpoint: port_scan]")
+            print("  3. whatweb fingerprinting [checkpoint: fingerprint_tool]")
+            print("  4. nuclei with local templates only, if present [checkpoint: vuln_scan]")
+            for category, desc in [("crawl", f"crawl {args.target}"),
+                                   ("port_scan", "nmap scan"),
+                                   ("fingerprint_tool", "whatweb"),
+                                   ("vuln_scan", "nuclei")]:
+                checkpointer.approve(category, desc)
+            audit.log("run_complete", dry_run=True)
+            print(f"Audit log: {run_dir / 'audit.jsonl'}")
+            return 0
+
+        if checkpointer.approve("crawl", f"Polite same-host crawl of {args.target} "
+                                          f"(max {args.max_pages} pages, {args.delay}s delay)"):
+            crawler = Crawler(scope, audit, max_pages=args.max_pages, delay=args.delay)
+            run["crawl"] = crawler.crawl(args.target)
+            print(f"Crawl done: {len(run['crawl']['pages'])} pages, "
+                  f"{len(run['crawl']['forms'])} forms, "
+                  f"{len(run['crawl']['findings'])} header/config findings.")
+        else:
+            run["crawl"] = None
+
+        if not args.no_tools:
+            run["tools"] = run_all_tools(args.target, scope, audit, checkpointer,
+                                         run_dir / "evidence")
+            for t in run["tools"]:
+                print(f"Tool {t['tool']}: {t['status']}")
+
+        report_path = run_dir / "report.md"
+        report_path.write_text(generate_report(run), encoding="utf-8")
+        audit.log("report_written", path=str(report_path))
+        audit.log("run_complete", dry_run=False)
+    print(f"\nReport:    {run_dir / 'report.md'}")
+    print(f"Audit log: {run_dir / 'audit.jsonl'}")
+    print(f"Evidence:  {run_dir / 'evidence'}")
+    return 0
+
+
+def cmd_enum_local(args) -> int:
+    scope = _load_scope_or_exit(args.scope)
+    run_dir = _run_dir(args.out)
+    started = datetime.now(timezone.utc).isoformat()
+    with AuditLog(run_dir / "audit.jsonl") as audit:
+        audit.log("run_start", version=__version__, target="localhost (local enumeration)",
+                  scope=scope.summary(), dry_run=args.dry_run)
+        checkpointer = Checkpointer(scope, audit, dry_run=args.dry_run)
+        run = {"target": "localhost (this machine)", "scope": scope.summary(),
+               "started_at": started, "audit_log": str(run_dir / "audit.jsonl")}
+        if args.dry_run:
+            checkpointer.approve("local_enum", "local privilege-escalation enumeration")
+            audit.log("run_complete", dry_run=True)
+            print("Dry run — nothing collected.")
+            return 0
+        if not checkpointer.approve(
+                "local_enum",
+                "Collect local enumeration facts on THIS machine "
+                "(enumeration/evidence only, no exploitation)"):
+            print("Skipped.")
+            return 0
+        run["local_enumeration"] = collect_local_enumeration(audit)
+        report_path = run_dir / "report.md"
+        report_path.write_text(generate_report(run), encoding="utf-8")
+        audit.log("report_written", path=str(report_path))
+        audit.log("run_complete", dry_run=False)
+    print(f"\nReport:    {run_dir / 'report.md'}")
+    print(f"Audit log: {run_dir / 'audit.jsonl'}")
+    return 0
+
+
+def cmd_update(args) -> int:
+    result = check_and_maybe_update(force=True, check_only=args.check_only)
+    status = result["status"]
+    if status == "disabled":
+        print("Auto-update is off. To enable it, copy update.example.json "
+              "to update.json and set manifest_url to your update manifest.")
+        return 0
+    if status == "up_to_date":
+        print(f"Onyx is up to date (v{result['current_version']}).")
+    elif status == "error":
+        print(f"Update check failed: {result.get('error', 'unknown error')} "
+              f"(details in update.log). Still on v{result['current_version']}.")
+    elif status == "checksum_mismatch":
+        print("Update aborted: checksum mismatch — downloaded file did not "
+              "match the manifest. Still on "
+              f"v{result['current_version']}. See update.log.")
+    # updated / rolled_back / update_available already printed one line.
+    return 0
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="onyx",
+        description="Onyx — authorized penetration-testing assistant. "
+                    "Scope-gated, checkpointed, fully audit-logged.")
+    parser.add_argument("--version", action="version", version=f"Onyx {__version__}")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("validate-scope", help="Check a scope file (and optionally a target)")
+    p.add_argument("--scope", required=True)
+    p.add_argument("--target")
+    p.set_defaults(func=cmd_validate_scope)
+
+    p = sub.add_parser("run", help="Crawl/map an in-scope target and run approved tools")
+    p.add_argument("--scope", required=True)
+    p.add_argument("--target", required=True, help="In-scope URL, e.g. https://example.com")
+    p.add_argument("--out", default="onyx-runs")
+    p.add_argument("--max-pages", type=int, default=50)
+    p.add_argument("--delay", type=float, default=0.5, help="Seconds between requests")
+    p.add_argument("--no-tools", action="store_true", help="Skip nmap/whatweb/nuclei wrappers")
+    p.add_argument("--dry-run", action="store_true", help="Plan only; no network traffic")
+    p.set_defaults(func=cmd_run)
+
+    p = sub.add_parser("update", help="Check for and apply an Onyx update now")
+    p.add_argument("--check-only", action="store_true",
+                   help="Report whether an update exists; do not apply it")
+    p.set_defaults(func=cmd_update)
+
+    p = sub.add_parser("enum-local", help="Local privilege-escalation enumeration (evidence only)")
+    p.add_argument("--scope", required=True)
+    p.add_argument("--out", default="onyx-runs")
+    p.add_argument("--dry-run", action="store_true")
+    p.set_defaults(func=cmd_enum_local)
+
+    args = parser.parse_args(argv)
+    if args.command in ("run", "validate-scope", "enum-local"):
+        # Zero-interaction auto-update: silent unless an update lands or
+        # rolls back, and never allowed to break the actual command.
+        maybe_auto_update()
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
