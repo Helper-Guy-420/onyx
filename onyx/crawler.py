@@ -198,13 +198,25 @@ class Crawler:
         unique, by_key = [], {}
         for f in findings:
             host = urlparse(f["url"]).hostname or ""
-            key = (f["title"], host)
+            # Cookie-flag findings group by category+host: one finding for
+            # all cookies on a host, not one per cookie name.
+            if f.get("category") == "cookie-flags":
+                key = ("cookie-flags", host)
+            else:
+                key = (f["title"], host)
             if key in by_key:
                 agg = by_key[key]
+                if f.get("category") == "cookie-flags":
+                    name = f["title"].split("'")[1] if "'" in f["title"] else f["title"]
+                    if name not in agg["cookies"]:
+                        agg["cookies"].append(name)
                 if f["url"] not in agg["urls"]:
                     agg["urls"].append(f["url"])
             else:
                 agg = dict(f)
+                if f.get("category") == "cookie-flags":
+                    agg["title"] = "Cookie flag issues"
+                    agg["cookies"] = [f["title"].split("'")[1]] if "'" in f["title"] else []
                 agg["urls"] = [f["url"]]
                 agg["host"] = host
                 agg["reportable"] = not self.scope.is_finding_excluded(

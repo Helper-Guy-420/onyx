@@ -176,7 +176,10 @@ class LocalhostEndToEndTests(unittest.TestCase):
                 self.assertEqual(result["forms"][0]["method"], "post")
                 titles = [f["title"] for f in result["findings"]]
                 self.assertTrue(any("content-security-policy" in t for t in titles))
-                self.assertTrue(any("Cookie 'session'" in t for t in titles))
+                cookie = [f for f in result["findings"]
+                          if f.get("category") == "cookie-flags"]
+                self.assertEqual(len(cookie), 1)  # grouped, one per host
+                self.assertIn("session", cookie[0].get("cookies", []))
                 self.assertTrue(any("LabServer" in fp for fp in result["fingerprints"]))
                 records = [json.loads(l) for l in log_path.read_text().splitlines()]
                 self.assertTrue(any(r["event"] == "crawl_complete" for r in records))
