@@ -20,10 +20,23 @@ _ID_NAME = re.compile(r"(id|uid|user|account|order|address|profile|customer|"
                       r"restaurant|store|cart|payment|invoice|booking)", re.I)
 
 
+_NOISE_NAME = re.compile(
+    r"(timestamp|version|offset|limit|page|session|collection|screen|"
+    r"browser|device|platform|locale|language|currency|sort|filter|"
+    r"latitude|longitude|lat|lng|_ts$|^ts$|count|size|width|height)", re.I)
+
+
 def _looks_like_id(name: str, value: str) -> bool:
-    if _UUID.match(value) or _NUMERIC.match(value):
-        return True
-    return bool(_ID_NAME.search(name)) and len(value) >= 3
+    """Query/body values count only when the NAME looks like an object ID.
+
+    Bare numbers are usually pagination/analytics (offset, timestamp...),
+    which flooded the first checklist with junk.
+    """
+    if _NOISE_NAME.search(name):
+        return False
+    if not _ID_NAME.search(name):
+        return False
+    return len(value) >= 2 and value.lower() not in ("true", "false", "null")
 
 
 def parse_burp_xml(path: Path) -> list[dict]:
@@ -98,9 +111,11 @@ def analyse(items: list[dict], scope) -> dict:
         for name, value in re.findall(r'"(\w+)"\s*:\s*"?([\w-]{2,})"?', body):
             if _looks_like_id(name, value):
                 ids.append((f"body:{name}", value))
+        authed = bool(re.search(r"(?im)^(cookie|authorization):", it["request"] or ""))
         for where, value in ids:
             id_hits.append({"method": key[0], "host": host, "path": template,
-                            "where": where, "value": value, "url": url})
+                            "where": where, "value": value, "url": url,
+                            "authenticated": authed})
         if re.search(r"(?im)^(cookie|authorization):", it["request"] or ""):
             auth_endpoints.add(key)
     for ep in endpoints.values():
@@ -114,6 +129,7 @@ def analyse(items: list[dict], scope) -> dict:
             continue
         seen.add(k)
         tests.append(hit)
+    tests.sort(key=lambda t: (not t.get("authenticated"), t["host"], t["path"]))
     return {"endpoints": sorted(endpoints.values(),
                                  key=lambda e: (e["host"], e["path"], e["method"])),
             "id_tests": tests, "out_of_scope_hosts": sorted(out_of_scope),
@@ -137,7 +153,9 @@ def render_checklist(result: dict, program: str) -> str:
     for i, t in enumerate(result["id_tests"], 1):
         lines += [f"- [ ] **{i}. {t['method']} {t['host']}{t['path']}** — "
                   f"ID in {t['where']} (example value `{t['value']}`)",
-                  f"      Example: {t['url']}"]
+                  f"      Example: {t['url'][:140]}"
+                  + ("…" if len(t["url"]) > 140 else "")
+                  + (" [authenticated]" if t.get("authenticated") else "")]
     lines += ["", "## Endpoint inventory", "",
               "| Method | Host | Path | Hits | Statuses | Auth |",
               "|---|---|---|---|---|---|"]

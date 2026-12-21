@@ -1,6 +1,6 @@
 {
-  "version": "1.2.0",
-  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.2.0.zip.b64",
-  "sha256": "86548ddac46e9b5cdb656d397d20430dd4ffbb24847884164f243d706b44890d",
-  "notes": "Burp history A/B IDOR checklist + JavaScript endpoint miner"
+  "version": "1.2.1",
+  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.2.1.zip.b64",
+  "sha256": "6e39c92e3a2f0adf3b4dc43926f90aceba54c047a355833044c38efa9737bbdd",
+  "notes": "Burp checklist noise filter: real object IDs only, auth first"
 }
