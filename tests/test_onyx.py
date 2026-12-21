@@ -221,3 +221,41 @@ class DedupeAndFilterTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BurpAndJsTests(unittest.TestCase):
+    def test_burp_analysis_finds_idor_candidates(self):
+        import base64 as b64
+        from onyx.burp import analyse, load_history, render_checklist
+        req = b64.b64encode(b"GET /api/orders/12345 HTTP/1.1\r\nCookie: s=abc\r\n\r\n").decode()
+        xml = f"""<?xml version="1.0"?><items>
+        <item><url>https://www.zomato.com/api/orders/12345</url><method>GET</method>
+        <status>200</status><request base64="true">{req}</request></item>
+        <item><url>https://blog.zomato.com/api/orders/999</url><method>GET</method>
+        <status>200</status><request base64="true">{req}</request></item>
+        </items>"""
+        with tempfile.TemporaryDirectory() as td:
+            f = Path(td) / "history.xml"; f.write_text(xml)
+            scope = Scope.load(str(Path(__file__).parent.parent / "scope.example.json")) \
+                if False else None
+            from onyx.scope import Scope as _S
+            scope_file = Path(td) / "scope.json"
+            scope_file.write_text(json.dumps({
+                "program": "Test", "authorized_targets": ["www.zomato.com"],
+                "exclusions": ["blog.zomato.com"], "authorization_attestation": "authorized",
+                "start_date": "2020-01-01", "end_date": "2099-01-01"}))
+            scope = _S.load(str(scope_file))
+            result = analyse(load_history(f), scope)
+            self.assertEqual(len(result["id_tests"]), 1)
+            self.assertEqual(result["out_of_scope_hosts"], ["blog.zomato.com"])
+            self.assertIn("A/B tests", render_checklist(result, "Test"))
+
+    def test_js_mining(self):
+        from onyx.jsmine import mine_js
+        js = """fetch('/api/v2/orders?user_id=5'); const k={api_key:"abcd1234efgh5678"};
+                var u="/graphql";"""
+        out = mine_js(js, "https://www.zomato.com/app.js")
+        self.assertIn("/api/v2/orders", out["routes"])
+        self.assertIn("user_id", out["params"])
+        self.assertTrue(out["secrets"])
+        self.assertNotIn("abcd1234efgh5678", json.dumps(out))

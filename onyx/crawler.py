@@ -38,6 +38,7 @@ class _PageParser(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.links: list[str] = []
+        self.scripts: list[str] = []
         self.forms: list[dict] = []
         self.meta_generator: str | None = None
         self.title: str = ""
@@ -48,6 +49,8 @@ class _PageParser(HTMLParser):
         a = dict(attrs)
         if tag == "a" and a.get("href"):
             self.links.append(a["href"])
+        elif tag == "script" and a.get("src"):
+            self.scripts.append(a["src"])
         elif tag == "form":
             self._form = {"action": a.get("action", ""), "method": (a.get("method") or "get").lower(),
                           "inputs": []}
@@ -130,6 +133,7 @@ class Crawler:
         queue = [(start_url, 0)]
         seen: set[str] = set()
         pages, forms, findings = [], [], []
+        script_urls: set[str] = set()
         fingerprints: set[str] = set()
 
         while queue and len(pages) < self.max_pages:
@@ -182,6 +186,8 @@ class Crawler:
                 for form in parser.forms:
                     forms.append({"page": url, **form,
                                   "action_url": urljoin(url, form["action"] or url)})
+                for src in parser.scripts:
+                    script_urls.add(urljoin(url, src).split("#")[0])
                 for href in parser.links:
                     nxt = urljoin(url, href).split("#")[0]
                     parsed = urlparse(nxt)
@@ -226,7 +232,26 @@ class Crawler:
         for agg in unique:
             agg["page_count"] = len(agg["urls"])
 
+        # Mine same-host JavaScript for API routes/params/secrets (passive).
+        from .jsmine import merge, mine_js
+        mined, js_files = [], []
+        for js_url in sorted(script_urls)[:15]:
+            if urlparse(js_url).hostname != start_host:
+                continue
+            if not self.scope.check(js_url)[0]:
+                continue
+            self.audit.log("fetch_js", url=js_url)
+            status, headers, cookies, body, final = self._fetch(js_url)
+            if self.delay:
+                time.sleep(self.delay)
+            if status and body:
+                js_files.append(js_url)
+                mined.append(mine_js(body.decode("utf-8", "replace"), js_url))
+        js_intel = merge(mined) if mined else {"routes": [], "params": [], "secrets": []}
+        js_intel["files"] = js_files
         self.audit.log("crawl_complete", start_url=start_url, pages=len(pages),
-                       forms=len(forms), findings=len(unique))
+                       forms=len(forms), findings=len(unique),
+                       js_files=len(js_files), js_routes=len(js_intel["routes"]))
         return {"start_url": start_url, "pages": pages, "forms": forms,
-                "findings": unique, "fingerprints": sorted(fingerprints)}
+                "findings": unique, "fingerprints": sorted(fingerprints),
+                "js_intel": js_intel}

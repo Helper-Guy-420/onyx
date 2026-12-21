@@ -78,6 +78,21 @@ def generate_report(run: dict) -> str:
                 lines += _finding_lines(f)
         if not findings:
             lines += ["No header/configuration findings.", ""]
+        js = crawl.get("js_intel") or {}
+        if js.get("files"):
+            lines += ["## JavaScript intel (passive)", "",
+                      f"Mined {len(js['files'])} JS file(s): "
+                      f"{len(js['routes'])} route(s), {len(js['params'])} parameter name(s).", ""]
+            if js["routes"]:
+                lines += ["### Routes found in JS", "",
+                          *[f"- `{r}`" for r in js["routes"][:100]], ""]
+            if js["params"]:
+                lines += [f"Parameter names seen: {', '.join(js['params'][:60])}", ""]
+            if js["secrets"]:
+                lines += ["### Possible shipped secrets — verify manually", "",
+                          *[f"- {x['kind']}: `{x['preview']}`" for x in js["secrets"]],
+                          "", "Previews are masked. Confirm in the JS file before "
+                          "reporting; many are public keys by design.", ""]
 
     if run.get("tools"):
         lines += ["## Tool evidence", "",

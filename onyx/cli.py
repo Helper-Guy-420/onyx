@@ -17,6 +17,7 @@ from pathlib import Path
 from . import __version__
 from .audit import AuditLog
 from .checkpoints import Checkpointer
+from .burp import analyse, load_history, render_checklist
 from .crawler import Crawler
 from .privesc import collect_local_enumeration
 from .report import generate_report
@@ -113,6 +114,29 @@ def cmd_run(args) -> int:
     return 0
 
 
+def cmd_burp(args) -> int:
+    scope = _load_scope_or_exit(args.scope)
+    history = Path(args.file)
+    if not history.is_file():
+        print(f"Onyx refused: history file not found: {history}", file=sys.stderr)
+        return 2
+    items = load_history(history)
+    result = analyse(items, scope)
+    run_dir = _run_dir(args.out)
+    audit = AuditLog(run_dir / "audit.jsonl")
+    audit.log("burp_analysis", file=str(history), items=len(items),
+              endpoints=len(result["endpoints"]), id_tests=len(result["id_tests"]),
+              out_of_scope=result["out_of_scope_hosts"])
+    checklist = run_dir / "burp-checklist.md"
+    checklist.write_text(render_checklist(result, scope.program), encoding="utf-8")
+    print(f"Analysed {len(items)} request(s): {len(result['endpoints'])} in-scope "
+          f"endpoint(s), {len(result['id_tests'])} A/B (IDOR) test(s).")
+    if result["out_of_scope_hosts"]:
+        print(f"Out of scope (do not test): {', '.join(result['out_of_scope_hosts'])}")
+    print(f"Checklist: {checklist}")
+    return 0
+
+
 def cmd_enum_local(args) -> int:
     scope = _load_scope_or_exit(args.scope)
     run_dir = _run_dir(args.out)
@@ -191,6 +215,12 @@ def main(argv=None) -> int:
     p.add_argument("--check-only", action="store_true",
                    help="Report whether an update exists; do not apply it")
     p.set_defaults(func=cmd_update)
+
+    p = sub.add_parser("burp", help="Analyse a Burp history export (XML/HAR) into an A/B IDOR checklist")
+    p.add_argument("--scope", required=True)
+    p.add_argument("--file", required=True, help="Burp XML export or HAR file")
+    p.add_argument("--out", default="onyx-runs")
+    p.set_defaults(func=cmd_burp)
 
     p = sub.add_parser("enum-local", help="Local privilege-escalation enumeration (evidence only)")
     p.add_argument("--scope", required=True)
