@@ -16,8 +16,12 @@ from urllib.parse import parse_qsl, urlparse
 
 _UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
 _NUMERIC = re.compile(r"^\d{2,}$")
-_ID_NAME = re.compile(r"(id|uid|user|account|order|address|profile|customer|"
-                      r"restaurant|store|cart|payment|invoice|booking)", re.I)
+# "id" must be its own token (user_id, orderId, id) -- not a substring,
+# or names like last_widget_type / video_id_type slip through as noise.
+_ID_NAME = re.compile(
+    r"((^|[_-])id($|[_-])|Id$|ID$|(^|[_-])uid($|[_-])|user|account|order|"
+    r"address|profile|customer|restaurant|store|cart|payment|invoice|booking)",
+    re.I)
 
 
 _NOISE_NAME = re.compile(

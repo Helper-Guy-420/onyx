@@ -1,6 +1,6 @@
 {
-  "version": "1.2.1",
-  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.2.1.zip.b64",
-  "sha256": "6e39c92e3a2f0adf3b4dc43926f90aceba54c047a355833044c38efa9737bbdd",
-  "notes": "Burp checklist noise filter: real object IDs only, auth first"
+  "version": "1.2.2",
+  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.2.2.zip.b64",
+  "sha256": "e3f5c68a0338a0caada699419b48b13af9f964bb9f911824835b401bbd0197ea",
+  "notes": "ID-name matching: id must be its own token (kills widget noise)"
 }
