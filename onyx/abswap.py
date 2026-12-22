@@ -30,12 +30,19 @@ _AUTH_HEADER = re.compile(r"auth|session|token|api[-_]?key|csrf|xsrf", re.I)
 
 _OBJECT_PATH = re.compile(
     r"/(folders|files|file_actions|bundles|users|groups|api_keys|2fa|"
-    r"public_keys|permissions|automations|workspaces)/[^/]+", re.I)
+    r"public_keys|permissions|automations|workspaces|partners|secrets|"
+    r"sso_strategies|gpg_keys|behaviors)/[^/]+", re.I)
+_SENSITIVE_COLLECTION = re.compile(
+    r"/(partners|secrets|automations|sso_strategies|gpg_keys|users|groups|"
+    r"api_keys|bundles|public_keys|behaviors|webhooks)/?$", re.I)
 
 
 def request_has_object_id(item: dict) -> bool:
     parsed = urlparse(item["url"])
     if _OBJECT_PATH.search(parsed.path):
+        return True
+    if item.get("method", "").upper() in ("POST", "PUT", "PATCH") \
+            and _SENSITIVE_COLLECTION.search(parsed.path):
         return True
     for seg in parsed.path.split("/"):
         if seg and (_UUID.match(seg) or _NUMERIC.match(seg)):
