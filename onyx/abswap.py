@@ -25,8 +25,15 @@ _SKIP_HEADERS = {"host", "cookie", "content-length", "connection",
                  "accept-encoding"}
 
 
+_OBJECT_PATH = re.compile(
+    r"/(folders|files|file_actions|bundles|users|groups|api_keys|2fa|"
+    r"public_keys|permissions|automations|workspaces)/[^/]+", re.I)
+
+
 def request_has_object_id(item: dict) -> bool:
     parsed = urlparse(item["url"])
+    if _OBJECT_PATH.search(parsed.path):
+        return True
     for seg in parsed.path.split("/"):
         if seg and (_UUID.match(seg) or _NUMERIC.match(seg)):
             return True
@@ -52,7 +59,7 @@ def parse_raw_request(raw: str) -> tuple[dict, bytes]:
 
 
 def select_candidates(items: list[dict], scope, allow_mutating: bool,
-                      max_requests: int) -> list[dict]:
+                      max_requests: int, cookie_b: str = "") -> list[dict]:
     """In-scope, authenticated, ID-carrying requests, de-duplicated."""
     seen, out = set(), []
     for it in items:
@@ -62,6 +69,10 @@ def select_candidates(items: list[dict], scope, allow_mutating: bool,
         if not it["url"] or not scope.check(it["url"])[0]:
             continue
         if not re.search(r"(?im)^(cookie|authorization):", it.get("request") or ""):
+            continue
+        # Skip traffic already sent as B (mixed A/B/admin histories):
+        # replaying B's own requests as B would flag false candidates.
+        if cookie_b and cookie_b.strip() in (it.get("request") or ""):
             continue
         if not request_has_object_id(it):
             continue
@@ -102,7 +113,7 @@ def run_swap(items, scope, cookie_b, delay=1.0, allow_mutating=False,
              sender=replay) -> list[dict]:
     """Replay candidates as B. delay is floored at 0.5s (<=2 req/sec)."""
     delay = max(0.5, delay)
-    candidates = select_candidates(items, scope, allow_mutating, max_requests)
+    candidates = select_candidates(items, scope, allow_mutating, max_requests, cookie_b)
     results = []
     for i, it in enumerate(candidates):
         if i:

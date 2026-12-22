@@ -331,3 +331,26 @@ class TestAbSwap(unittest.TestCase):
             self.assertTrue(results[1]["verdict"].startswith("CANDIDATE"))
         finally:
             server.shutdown()
+
+
+class TestAbSwapPaths(unittest.TestCase):
+    def test_path_objects_and_b_traffic_excluded(self):
+        from onyx.abswap import select_candidates
+        from onyx.scope import Scope
+        scope = Scope(program="t", authorized_targets=["127.0.0.1"],
+                      authorization_attestation="mine",
+                      start_date=date(2020, 1, 1), end_date=date(2030, 1, 1))
+        items = [
+            {"url": "http://127.0.0.1:9/api/rest/v1/folders/kali1-private",
+             "method": "GET", "status": "200",
+             "request": "GET / HTTP/1.1\nCookie: a=1\n\n"},
+            {"url": "http://127.0.0.1:9/api/rest/v1/folders/kali2-private",
+             "method": "GET", "status": "200",
+             "request": "GET / HTTP/1.1\nCookie: b=2\n\n"},
+            {"url": "http://127.0.0.1:9/api/rest/v1/settings",
+             "method": "GET", "status": "200",
+             "request": "GET / HTTP/1.1\nCookie: a=1\n\n"},
+        ]
+        picked = select_candidates(items, scope, False, 100, cookie_b="b=2")
+        self.assertEqual([p["url"] for p in picked],
+                         ["http://127.0.0.1:9/api/rest/v1/folders/kali1-private"])

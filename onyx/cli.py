@@ -153,7 +153,7 @@ def cmd_ab_swap(args) -> int:
         print("Onyx refused: cookie file is empty.", file=sys.stderr)
         return 2
     items = load_history(history)
-    candidates = select_candidates(items, scope, args.allow_mutating, args.max)
+    candidates = select_candidates(items, scope, args.allow_mutating, args.max, cookie_b)
     print(f"{len(candidates)} candidate request(s) from account A will be "
           f"replayed with account B's session against {scope.program}, "
           f"one every {max(0.5, args.delay):.1f}s"

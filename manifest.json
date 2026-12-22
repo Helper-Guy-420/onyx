@@ -1,6 +1,6 @@
 {
-  "version": "1.3.0",
-  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.3.0.zip.b64",
-  "sha256": "ce5d5d1a74260b9dee95169c81544416c6604a1f8c60ea9b2457f00d9fd393ed",
-  "notes": "A/B swapper: replay account A requests as account B (ab-swap command)"
+  "version": "1.3.1",
+  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.3.1.zip.b64",
+  "sha256": "00eb9433afa25629c5972168974e28e3f58f26d8142f0a108c03ab0cb2ea3367",
+  "notes": "A/B swapper fix: path-based objects, skip B's own traffic"
 }
