@@ -1,6 +1,6 @@
 {
-  "version": "1.4.0",
-  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.4.0.zip.b64",
-  "sha256": "44621815224dd48753c0e60ffa2469b0f6fc353f3468e286ffd21717738ac75d",
-  "notes": "A/B swapper: --auth-file pulls B auth from B export + session preflight"
+  "version": "1.4.1",
+  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.4.1.zip.b64",
+  "sha256": "a20d7d4b2822e34d4b4cb7395744421de21186d17da0a6d2e155fe994a5b4835",
+  "notes": "A/B swapper: candidate body previews in report"
 }

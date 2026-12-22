@@ -375,7 +375,7 @@ class TestAbSwapAuthStrip(unittest.TestCase):
                 "request": "GET /api/users/1 HTTP/1.1\nHost: x\n"
                            "Cookie: a=1\nX-FilesApi-Auth: ATOKEN\n"
                            "Authorization: Bearer A\n\n"}
-        status, _ = replay(item, "Cookie: b=2\nX-FilesApi-Auth: BTOKEN")
+        status, _, _preview = replay(item, "Cookie: b=2\nX-FilesApi-Auth: BTOKEN")
         srv.shutdown()
         self.assertEqual(status, 200)
         self.assertEqual(seen.get("Cookie"), "b=2")

@@ -115,11 +115,13 @@ def replay(item: dict, cookie_b: str, extra_headers: dict | None = None,
                                  method=method)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return resp.status, len(resp.read())
+            body = resp.read()
+            return resp.status, len(body), body[:600].decode("utf-8", "replace")
     except urllib.error.HTTPError as exc:
-        return exc.code, len(exc.read() or b"")
+        body = exc.read() or b""
+        return exc.code, len(body), body[:600].decode("utf-8", "replace")
     except Exception:
-        return 0, 0
+        return 0, 0, ""
 
 
 def run_swap(items, scope, cookie_b, delay=1.0, allow_mutating=False,
@@ -132,15 +134,16 @@ def run_swap(items, scope, cookie_b, delay=1.0, allow_mutating=False,
     for i, it in enumerate(candidates):
         if i:
             sleep(delay)
-        status, length = sender(it, cookie_b,
-                                getattr(scope, "extra_headers", None))
+        out = sender(it, cookie_b, getattr(scope, "extra_headers", None))
+        status, length = out[0], out[1]
+        preview = out[2] if len(out) > 2 else ""
         verdict = ("CANDIDATE — verify manually" if 200 <= status < 300
                    else "blocked" if status in (401, 403, 404)
                    else "other")
         results.append({"method": it["method"].upper(), "url": it["url"],
                         "original_status": it.get("status", ""),
                         "swap_status": status, "swap_length": length,
-                        "verdict": verdict})
+                        "preview": preview, "verdict": verdict})
         if audit is not None:
             audit.log("ab_swap", method=it["method"].upper(), url=it["url"],
                       swap_status=status, verdict=verdict)
@@ -160,6 +163,8 @@ def render_swap_report(results: list[dict], program: str) -> str:
         for r in candidates:
             lines.append(f"- **{r['method']} {r['url']}** — as B: "
                          f"{r['swap_status']} ({r['swap_length']} bytes)")
+            if r.get("preview"):
+                lines.append(f"  - body preview: `{r['preview'][:300]}`")
         lines.append("")
     lines += ["## All replays", "",
               "| Method | URL | As A | As B | Verdict |",

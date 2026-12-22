@@ -125,8 +125,8 @@ def cmd_burp(args) -> int:
     items = load_history(history)
     result = analyse(items, scope)
     if preflight_item is not None:
-        status, _ = replay(preflight_item, cookie_b,
-                           getattr(scope, "extra_headers", None))
+        status = replay(preflight_item, cookie_b,
+                           getattr(scope, "extra_headers", None))[0]
         if status == 401:
             print("WARNING: account B's session looks dead (preflight "
                   "401). Log in as B again, re-export, and re-run — "
