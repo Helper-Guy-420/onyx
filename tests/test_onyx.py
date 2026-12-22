@@ -450,3 +450,24 @@ class TestReconAndEmptyVerdict(unittest.TestCase):
         self.assertEqual(r["subdomains_out_of_scope"], ["other.example.com"])
         self.assertEqual(r["wayback_urls_in_scope"],
                          ["https://app.example.com/login"])
+
+
+class TestProbe(unittest.TestCase):
+    def test_probe_verdicts(self):
+        from onyx.probe import run_probe
+        from onyx.scope import Scope
+        scope = Scope(program="t", authorized_targets=["app.example.com"],
+                      authorization_attestation="mine",
+                      start_date=date(2020, 1, 1), end_date=date(2030, 1, 1))
+        def fake(item, auth, extra=None):
+            if item["url"].endswith("/users"):
+                return 200, 20, '[{"id":1}]'
+            if item["url"].endswith("/groups"):
+                return 200, 2, "[]"
+            return 403, 0, ""
+        r = run_probe("https://app.example.com", "Cookie: b=2", scope,
+                      sender=fake, sleep=lambda s: None)
+        verdicts = {x["url"].rsplit("/", 1)[-1]: x["verdict"] for x in r}
+        self.assertTrue(verdicts["users"].startswith("CANDIDATE"))
+        self.assertEqual(verdicts["groups"], "empty 200")
+        self.assertEqual(verdicts["partners"], "blocked")

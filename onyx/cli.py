@@ -19,6 +19,7 @@ from .audit import AuditLog
 from .checkpoints import Checkpointer
 from .abswap import (extract_b_auth, render_swap_report, replay,
                     run_swap, select_candidates)
+from .probe import render_probe, run_probe
 from .recon import render_recon, run_recon
 from .burp import analyse, load_history, render_checklist
 from .crawler import Crawler
@@ -237,6 +238,32 @@ def cmd_recon(args) -> int:
     return 0
 
 
+def cmd_probe(args) -> int:
+    scope = _load_scope_or_exit(args.scope)
+    if not scope.check(args.base)[0]:
+        print(f"Onyx refused: {args.base} is not in scope.", file=sys.stderr)
+        return 2
+    auth, item = extract_b_auth(load_history(args.auth_file), scope)
+    if not auth:
+        print("No authenticated in-scope request found in the auth export.",
+              file=sys.stderr)
+        return 2
+    print(f"Probing sensitive endpoints on {args.base} as account B "
+          f"(read-only, one every {max(args.delay, 0.5):.1f}s).")
+    results = run_probe(args.base, auth, scope,
+                        getattr(scope, "extra_headers", None),
+                        delay=args.delay)
+    run_dir = _run_dir(args.out)
+    report = run_dir / "probe-report.md"
+    report.write_text(render_probe(results, scope.program, args.base),
+                      encoding="utf-8")
+    cands = sum(1 for r in results if r["verdict"].startswith("CANDIDATE"))
+    print(f"Probed {len(results)} endpoint(s): {cands} candidate(s) "
+          "returned data.")
+    print(f"Report: {report}")
+    return 0
+
+
 def cmd_enum_local(args) -> int:
     scope = _load_scope_or_exit(args.scope)
     run_dir = _run_dir(args.out)
@@ -341,6 +368,14 @@ def main(argv=None) -> int:
     p.add_argument("--domain", required=True)
     p.add_argument("--out", default="onyx-runs")
     p.set_defaults(func=cmd_recon)
+
+    p = sub.add_parser("probe", help="Probe sensitive admin endpoints as account B (no menu clicking)")
+    p.add_argument("--scope", required=True)
+    p.add_argument("--base", required=True)
+    p.add_argument("--auth-file", required=True)
+    p.add_argument("--delay", type=float, default=1.0)
+    p.add_argument("--out", default="onyx-runs")
+    p.set_defaults(func=cmd_probe)
 
     p = sub.add_parser("enum-local", help="Local privilege-escalation enumeration (evidence only)")
     p.add_argument("--scope", required=True)

@@ -1,0 +1,73 @@
+"""Sensitive-endpoint prober: one auth export in, a verdict table out.
+
+Probes a built-in list of admin/sensitive API collections on an in-scope
+host using account B's session (from a Burp export), so the user does not
+have to click through every admin menu to capture traffic first.
+Read-only GETs, polite delay, scope-checked, body previews truncated.
+"""
+from __future__ import annotations
+
+import time
+from urllib.parse import urljoin
+
+from .abswap import replay
+
+# Common sensitive collections (Files.com-style REST + generic).
+ENDPOINTS = [
+    "/api/rest/v1/users", "/api/rest/v1/groups", "/api/rest/v1/partners",
+    "/api/rest/v1/secrets", "/api/rest/v1/automations",
+    "/api/rest/v1/sso_strategies", "/api/rest/v1/gpg_keys",
+    "/api/rest/v1/public_keys", "/api/rest/v1/api_keys",
+    "/api/rest/v1/bundles", "/api/rest/v1/behaviors/folders/%2F",
+    "/api/rest/v1/history", "/api/rest/v1/site", "/api/rest/v1/invoices",
+    "/api/rest/v1/workspaces", "/api/rest/v1/permissions",
+    "/api/rest/v1/notifications", "/api/rest/v1/expectations",
+    "/api/rest/v1/syncs", "/api/rest/v1/remote_servers",
+    "/api/rest/v1/inboxes", "/api/rest/v1/folder_behaviors",
+    "/api/rest/v1/settings", "/api/rest/v1/admins",
+]
+
+
+def run_probe(base_url: str, auth: str, scope, extra_headers=None,
+              delay: float = 1.0, sender=replay, sleep=time.sleep) -> list[dict]:
+    delay = max(delay, 0.5)
+    results = []
+    for path in ENDPOINTS:
+        url = urljoin(base_url.rstrip("/") + "/", path.lstrip("/"))
+        if not scope.check(url)[0]:
+            results.append({"url": url, "status": 0, "length": 0,
+                            "preview": "", "verdict": "out of scope — skipped"})
+            continue
+        item = {"method": "GET", "url": url, "request": "GET / HTTP/1.1\n\n"}
+        out = sender(item, auth, extra_headers)
+        status, length = out[0], out[1]
+        preview = out[2] if len(out) > 2 else ""
+        empty = preview.strip() in ("", "[]", "{}", "null")
+        verdict = ("CANDIDATE — data returned" if 200 <= status < 300 and not empty
+                   else "empty 200" if 200 <= status < 300
+                   else "blocked" if status in (401, 403, 404)
+                   else "other")
+        results.append({"url": url, "status": status, "length": length,
+                        "preview": preview, "verdict": verdict})
+        sleep(delay)
+    return results
+
+
+def render_probe(results: list[dict], program: str, base_url: str) -> str:
+    cands = [r for r in results if r["verdict"].startswith("CANDIDATE")]
+    lines = [f"# Endpoint probe — {program}", "",
+             f"Base: {base_url}  |  probed as account B, read-only GETs.",
+             f"{len(results)} endpoint(s), {len(cands)} candidate(s) "
+             "returned data.", "", "## Candidates", ""]
+    for r in cands:
+        lines.append(f"- **GET {r['url']}** — {r['status']} "
+                     f"({r['length']} bytes)")
+        if r["preview"]:
+            lines.append(f"  - body preview: `{r['preview'][:300]}`")
+    if not cands:
+        lines.append("- none")
+    lines += ["", "## All probes", "", "| URL | Status | Verdict |",
+              "|---|---|---|"]
+    for r in results:
+        lines.append(f"| {r['url']} | {r['status']} | {r['verdict']} |")
+    return "\n".join(lines) + "\n"

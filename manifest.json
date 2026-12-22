@@ -1,6 +1,6 @@
 {
-  "version": "1.5.1",
-  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.5.1.zip.b64",
-  "sha256": "788f33f1275b88af72c63fe5758f5501510fe8e10bc75f45d1c8391dfd4b73ff",
-  "notes": "Swapper selects sensitive-collection creates and partners/secrets/sso/gpg paths"
+  "version": "1.6.0",
+  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.6.0.zip.b64",
+  "sha256": "921d89b879192bf0f9f627a78ee3986928f23cc951e0b3a4044df77e7f6332a1",
+  "notes": "Endpoint prober: sensitive admin collections as account B, no menu clicking"
 }
