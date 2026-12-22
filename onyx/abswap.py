@@ -90,7 +90,7 @@ def select_candidates(items: list[dict], scope, allow_mutating: bool,
 
 
 def replay(item: dict, cookie_b: str, extra_headers: dict | None = None,
-           timeout: float = 15.0) -> tuple[int, int]:
+           timeout: float = 15.0, id_map: dict | None = None):
     """Send item's request with B's cookie. Returns (status, body length)."""
     headers, body = parse_raw_request(item.get("request") or "")
     headers = {k: v for k, v in headers.items()
@@ -110,8 +110,15 @@ def replay(item: dict, cookie_b: str, extra_headers: dict | None = None,
     for k, v in (extra_headers or {}).items():
         headers[k] = v
     method = item["method"].upper()
+    url = item["url"]
+    if id_map:
+        # Mass-assignment test: A's request retargeted at B's own IDs
+        # (e.g. admin PATCH /users/<A> with role field -> /users/<B>).
+        for old, new in id_map.items():
+            url = url.replace(str(old), str(new))
+            body = body.replace(str(old).encode(), str(new).encode())
     data = body if method not in _SAFE_METHODS and body else None
-    req = urllib.request.Request(item["url"], data=data, headers=headers,
+    req = urllib.request.Request(url, data=data, headers=headers,
                                  method=method)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -126,7 +133,7 @@ def replay(item: dict, cookie_b: str, extra_headers: dict | None = None,
 
 def run_swap(items, scope, cookie_b, delay=1.0, allow_mutating=False,
              max_requests=100, audit=None, sleep=time.sleep,
-             sender=replay) -> list[dict]:
+             sender=replay, id_map=None) -> list[dict]:
     """Replay candidates as B. delay is floored at 0.5s (<=2 req/sec)."""
     delay = max(0.5, delay)
     candidates = select_candidates(items, scope, allow_mutating, max_requests, cookie_b)
@@ -134,10 +141,16 @@ def run_swap(items, scope, cookie_b, delay=1.0, allow_mutating=False,
     for i, it in enumerate(candidates):
         if i:
             sleep(delay)
-        out = sender(it, cookie_b, getattr(scope, "extra_headers", None))
+        try:
+            out = sender(it, cookie_b, getattr(scope, "extra_headers", None),
+                         id_map=id_map)
+        except TypeError:
+            out = sender(it, cookie_b, getattr(scope, "extra_headers", None))
         status, length = out[0], out[1]
         preview = out[2] if len(out) > 2 else ""
-        verdict = ("CANDIDATE — verify manually" if 200 <= status < 300
+        empty = preview.strip() in ("", "[]", "{}", "null")
+        verdict = ("empty 200 — nothing leaked" if 200 <= status < 300 and empty
+                   else "CANDIDATE — verify manually" if 200 <= status < 300
                    else "blocked" if status in (401, 403, 404)
                    else "other")
         results.append({"method": it["method"].upper(), "url": it["url"],

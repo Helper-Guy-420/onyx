@@ -1,6 +1,6 @@
 {
-  "version": "1.4.1",
-  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.4.1.zip.b64",
-  "sha256": "a20d7d4b2822e34d4b4cb7395744421de21186d17da0a6d2e155fe994a5b4835",
-  "notes": "A/B swapper: candidate body previews in report"
+  "version": "1.5.0",
+  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.5.0.zip.b64",
+  "sha256": "a6b17a9e7930e0a1b3fccbafd5fd50f28effccb1253426241bfb0f3fdfc04f15",
+  "notes": "Recon module (crt.sh + Wayback) and empty-200 candidate demotion"
 }

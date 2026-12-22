@@ -19,6 +19,7 @@ from .audit import AuditLog
 from .checkpoints import Checkpointer
 from .abswap import (extract_b_auth, render_swap_report, replay,
                     run_swap, select_candidates)
+from .recon import render_recon, run_recon
 from .burp import analyse, load_history, render_checklist
 from .crawler import Crawler
 from .privesc import collect_local_enumeration
@@ -200,15 +201,38 @@ def cmd_ab_swap(args) -> int:
     audit = AuditLog(run_dir / "audit.jsonl")
     audit.log("ab_swap_start", program=scope.program, candidates=len(candidates),
               allow_mutating=args.allow_mutating)
+    id_map = {}
+    for pair in (args.id_map or []):
+        old, _, new = pair.partition("=")
+        if old and new:
+            id_map[old] = new
+    if id_map:
+        print(f"ID substitution active: {id_map}")
     results = run_swap(items, scope, cookie_b, delay=args.delay,
                        allow_mutating=args.allow_mutating,
-                       max_requests=args.max, audit=audit)
+                       max_requests=args.max, audit=audit, id_map=id_map)
     report = run_dir / "ab-swap-report.md"
     report.write_text(render_swap_report(results, scope.program),
                       encoding="utf-8")
     found = sum(1 for r in results if r["verdict"].startswith("CANDIDATE"))
     print(f"Replayed {len(results)} request(s): {found} candidate(s) "
           f"returned 2xx as account B.")
+    print(f"Report: {report}")
+    return 0
+
+
+def cmd_recon(args) -> int:
+    scope = _load_scope_or_exit(args.scope)
+    if not scope.check(f"https://{args.domain}")[0]:
+        print(f"Onyx refused: {args.domain} is not in scope.", file=sys.stderr)
+        return 2
+    result = run_recon(args.domain, scope)
+    run_dir = _run_dir(args.out)
+    report = run_dir / "recon.md"
+    report.write_text(render_recon(result, scope.program), encoding="utf-8")
+    print(f"{len(result['subdomains_in_scope'])} in-scope subdomain(s), "
+          f"{len(result['subdomains_out_of_scope'])} out of scope, "
+          f"{len(result['wayback_urls_in_scope'])} in-scope archived URL(s).")
     print(f"Report: {report}")
     return 0
 
@@ -308,7 +332,15 @@ def main(argv=None) -> int:
     p.add_argument("--max", type=int, default=100, help="Maximum requests to replay")
     p.add_argument("--allow-mutating", action="store_true", help="Also replay POST/PUT/PATCH/DELETE (default: GET/HEAD only)")
     p.add_argument("--yes", action="store_true", help="Skip the send confirmation prompt")
+    p.add_argument("--id-map", action="append", metavar="OLD=NEW",
+                   help="Substitute IDs in URL/body (mass-assignment test); repeatable")
     p.set_defaults(func=cmd_ab_swap)
+
+    p = sub.add_parser("recon", help="Free passive recon: crt.sh subdomains + Wayback URLs (scope-checked)")
+    p.add_argument("--scope", required=True)
+    p.add_argument("--domain", required=True)
+    p.add_argument("--out", default="onyx-runs")
+    p.set_defaults(func=cmd_recon)
 
     p = sub.add_parser("enum-local", help="Local privilege-escalation enumeration (evidence only)")
     p.add_argument("--scope", required=True)

@@ -403,3 +403,50 @@ class TestExtractBAuth(unittest.TestCase):
         self.assertIn("X-FilesApi-Auth: NEW", lines)
         self.assertNotIn("User-Agent", lines)
         self.assertEqual(item["url"], "http://127.0.0.1:9/api/b")
+
+
+class TestIdMap(unittest.TestCase):
+    def test_id_substitution_url_and_body(self):
+        import threading
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        from onyx.abswap import replay
+        seen = {}
+        class H(BaseHTTPRequestHandler):
+            def do_PATCH(self):
+                seen["path"] = self.path
+                seen["body"] = self.rfile.read(
+                    int(self.headers.get("Content-Length", 0))).decode()
+                self.send_response(200); self.end_headers()
+                self.wfile.write(b"{}")
+            def log_message(self, *a): pass
+        srv = HTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        item = {"url": f"http://127.0.0.1:{srv.server_port}/api/users/111",
+                "method": "PATCH",
+                "request": "PATCH /api/users/111 HTTP/1.1\nHost: x\n"
+                           "Cookie: a=1\nContent-Type: application/json\n\n"
+                           '{"id":111,"role":"billing"}'}
+        status, _, _ = replay(item, "Cookie: b=2", id_map={"111": "222"})
+        srv.shutdown()
+        self.assertEqual(status, 200)
+        self.assertEqual(seen["path"], "/api/users/222")
+        self.assertIn('"id":222', seen["body"])
+
+
+class TestReconAndEmptyVerdict(unittest.TestCase):
+    def test_recon_scope_split(self):
+        from onyx.recon import run_recon
+        from onyx.scope import Scope
+        scope = Scope(program="t", authorized_targets=["app.example.com"],
+                      authorization_attestation="mine",
+                      start_date=date(2020, 1, 1), end_date=date(2030, 1, 1))
+        def fake(url):
+            if "crt.sh" in url:
+                return [{"name_value": "app.example.com\nother.example.com"}]
+            return [["original"], ["https://app.example.com/login"],
+                    ["https://other.example.com/x"]]
+        r = run_recon("example.com", scope, fetcher=fake)
+        self.assertEqual(r["subdomains_in_scope"], ["app.example.com"])
+        self.assertEqual(r["subdomains_out_of_scope"], ["other.example.com"])
+        self.assertEqual(r["wayback_urls_in_scope"],
+                         ["https://app.example.com/login"])
