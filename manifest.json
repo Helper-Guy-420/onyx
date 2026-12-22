@@ -1,6 +1,6 @@
 {
-  "version": "1.6.0",
-  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.6.0.zip.b64",
-  "sha256": "921d89b879192bf0f9f627a78ee3986928f23cc951e0b3a4044df77e7f6332a1",
-  "notes": "Endpoint prober: sensitive admin collections as account B, no menu clicking"
+  "version": "1.6.1",
+  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.6.1.zip.b64",
+  "sha256": "9daac0b2bc7be1bc46230fdb6c29357315660349b66c94e6a5b0e458c0174c51",
+  "notes": "Fix probe auth-file Path bug"
 }

@@ -243,7 +243,7 @@ def cmd_probe(args) -> int:
     if not scope.check(args.base)[0]:
         print(f"Onyx refused: {args.base} is not in scope.", file=sys.stderr)
         return 2
-    auth, item = extract_b_auth(load_history(args.auth_file), scope)
+    auth, item = extract_b_auth(load_history(Path(args.auth_file)), scope)
     if not auth:
         print("No authenticated in-scope request found in the auth export.",
               file=sys.stderr)
