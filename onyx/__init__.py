@@ -3,4 +3,4 @@
 Scope-gated, checkpointed, audit-logged. Authorized use only.
 """
 
-__version__ = "1.3.1"
+__version__ = "1.3.2"

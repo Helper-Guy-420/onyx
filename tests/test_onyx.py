@@ -354,3 +354,30 @@ class TestAbSwapPaths(unittest.TestCase):
         picked = select_candidates(items, scope, False, 100, cookie_b="b=2")
         self.assertEqual([p["url"] for p in picked],
                          ["http://127.0.0.1:9/api/rest/v1/folders/kali1-private"])
+
+
+class TestAbSwapAuthStrip(unittest.TestCase):
+    def test_a_auth_headers_stripped_b_headers_used(self):
+        import threading
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        from onyx.abswap import replay
+        seen = {}
+        class H(BaseHTTPRequestHandler):
+            def do_GET(self):
+                seen.update(self.headers)
+                self.send_response(200); self.end_headers()
+                self.wfile.write(b"ok")
+            def log_message(self, *a): pass
+        srv = HTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        item = {"url": f"http://127.0.0.1:{srv.server_port}/api/users/1",
+                "method": "GET",
+                "request": "GET /api/users/1 HTTP/1.1\nHost: x\n"
+                           "Cookie: a=1\nX-FilesApi-Auth: ATOKEN\n"
+                           "Authorization: Bearer A\n\n"}
+        status, _ = replay(item, "Cookie: b=2\nX-FilesApi-Auth: BTOKEN")
+        srv.shutdown()
+        self.assertEqual(status, 200)
+        self.assertEqual(seen.get("Cookie"), "b=2")
+        self.assertEqual(seen.get("X-Filesapi-Auth") or seen.get("X-FilesApi-Auth"), "BTOKEN")
+        self.assertNotIn("Authorization", seen)

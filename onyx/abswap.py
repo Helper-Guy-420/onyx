@@ -23,6 +23,9 @@ from .burp import _NUMERIC, _UUID, _looks_like_id
 _SAFE_METHODS = {"GET", "HEAD"}
 _SKIP_HEADERS = {"host", "cookie", "content-length", "connection",
                  "accept-encoding"}
+# Any header that might carry A's authentication must go, or the replay
+# is still A (Files.com session-token headers caused exactly this).
+_AUTH_HEADER = re.compile(r"auth|session|token|api[-_]?key|csrf|xsrf", re.I)
 
 
 _OBJECT_PATH = re.compile(
@@ -91,8 +94,19 @@ def replay(item: dict, cookie_b: str, extra_headers: dict | None = None,
     """Send item's request with B's cookie. Returns (status, body length)."""
     headers, body = parse_raw_request(item.get("request") or "")
     headers = {k: v for k, v in headers.items()
-               if k.lower() not in _SKIP_HEADERS}
-    headers["Cookie"] = cookie_b
+               if k.lower() not in _SKIP_HEADERS
+               and not _AUTH_HEADER.search(k)}
+    # cookie_b file: either a bare cookie value, or full header lines
+    # (Cookie: ... plus any session-token header B needs).
+    added = False
+    for line in cookie_b.strip().splitlines():
+        line = line.strip()
+        if ":" in line and " " not in line.split(":", 1)[0]:
+            name, value = line.split(":", 1)
+            headers[name.strip()] = value.strip()
+            added = True
+    if not added:
+        headers["Cookie"] = cookie_b.strip()
     for k, v in (extra_headers or {}).items():
         headers[k] = v
     method = item["method"].upper()
