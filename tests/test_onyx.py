@@ -381,3 +381,25 @@ class TestAbSwapAuthStrip(unittest.TestCase):
         self.assertEqual(seen.get("Cookie"), "b=2")
         self.assertEqual(seen.get("X-Filesapi-Auth") or seen.get("X-FilesApi-Auth"), "BTOKEN")
         self.assertNotIn("Authorization", seen)
+
+
+class TestExtractBAuth(unittest.TestCase):
+    def test_latest_in_scope_auth_pair(self):
+        from onyx.abswap import extract_b_auth
+        from onyx.scope import Scope
+        scope = Scope(program="t", authorized_targets=["127.0.0.1"],
+                      authorization_attestation="mine",
+                      start_date=date(2020, 1, 1), end_date=date(2030, 1, 1))
+        items = [
+            {"url": "http://127.0.0.1:9/api/a", "method": "GET",
+             "request": "GET / HTTP/1.1\nCookie: old=1\nX-FilesApi-Auth: OLD\n\n"},
+            {"url": "http://127.0.0.1:9/api/b", "method": "GET",
+             "request": "GET / HTTP/1.1\nCookie: new=2\nX-FilesApi-Auth: NEW\nUser-Agent: x\n\n"},
+            {"url": "http://evil.example/api/c", "method": "GET",
+             "request": "GET / HTTP/1.1\nCookie: evil=3\n\n"},
+        ]
+        lines, item = extract_b_auth(items, scope)
+        self.assertIn("Cookie: new=2", lines)
+        self.assertIn("X-FilesApi-Auth: NEW", lines)
+        self.assertNotIn("User-Agent", lines)
+        self.assertEqual(item["url"], "http://127.0.0.1:9/api/b")

@@ -17,7 +17,8 @@ from pathlib import Path
 from . import __version__
 from .audit import AuditLog
 from .checkpoints import Checkpointer
-from .abswap import render_swap_report, run_swap, select_candidates
+from .abswap import (extract_b_auth, render_swap_report, replay,
+                    run_swap, select_candidates)
 from .burp import analyse, load_history, render_checklist
 from .crawler import Crawler
 from .privesc import collect_local_enumeration
@@ -123,6 +124,15 @@ def cmd_burp(args) -> int:
         return 2
     items = load_history(history)
     result = analyse(items, scope)
+    if preflight_item is not None:
+        status, _ = replay(preflight_item, cookie_b,
+                           getattr(scope, "extra_headers", None))
+        if status == 401:
+            print("WARNING: account B's session looks dead (preflight "
+                  "401). Log in as B again, re-export, and re-run — "
+                  "results below would prove nothing.")
+        else:
+            print(f"Preflight: account B session works ({status}).")
     run_dir = _run_dir(args.out)
     audit = AuditLog(run_dir / "audit.jsonl")
     audit.log("burp_analysis", file=str(history), items=len(items),
@@ -141,18 +151,37 @@ def cmd_burp(args) -> int:
 def cmd_ab_swap(args) -> int:
     scope = _load_scope_or_exit(args.scope)
     history = Path(args.file)
-    cookie_file = Path(args.cookie_file)
     if not history.is_file():
         print(f"Onyx refused: history file not found: {history}", file=sys.stderr)
         return 2
-    if not cookie_file.is_file():
-        print(f"Onyx refused: cookie file not found: {cookie_file}", file=sys.stderr)
-        return 2
-    cookie_b = cookie_file.read_text(encoding="utf-8").strip()
-    if not cookie_b:
-        print("Onyx refused: cookie file is empty.", file=sys.stderr)
-        return 2
     items = load_history(history)
+    preflight_item = None
+    if args.auth_file:
+        auth_history = Path(args.auth_file)
+        if not auth_history.is_file():
+            print(f"Onyx refused: auth file not found: {auth_history}",
+                  file=sys.stderr)
+            return 2
+        cookie_b, preflight_item = extract_b_auth(
+            load_history(auth_history), scope)
+        if not cookie_b:
+            print("Onyx refused: no in-scope authenticated request found "
+                  "in the auth export. Browse logged in as account B, "
+                  "then export again.", file=sys.stderr)
+            return 2
+        names = ", ".join(line.split(":", 1)[0]
+                          for line in cookie_b.splitlines())
+        print(f"Account B auth pulled from export ({names}).")
+    else:
+        cookie_file = Path(args.cookie_file)
+        if not cookie_file.is_file():
+            print(f"Onyx refused: cookie file not found: {cookie_file}",
+                  file=sys.stderr)
+            return 2
+        cookie_b = cookie_file.read_text(encoding="utf-8").strip()
+        if not cookie_b:
+            print("Onyx refused: cookie file is empty.", file=sys.stderr)
+            return 2
     candidates = select_candidates(items, scope, args.allow_mutating, args.max, cookie_b)
     print(f"{len(candidates)} candidate request(s) from account A will be "
           f"replayed with account B's session against {scope.program}, "
@@ -272,7 +301,8 @@ def main(argv=None) -> int:
     p = sub.add_parser("ab-swap", help="Replay account A's ID-carrying requests with account B's cookie (scope-checked, rate-limited)")
     p.add_argument("--scope", required=True)
     p.add_argument("--file", required=True, help="Burp XML export or HAR captured as account A")
-    p.add_argument("--cookie-file", required=True, help="Local file containing account B's Cookie header value")
+    p.add_argument("--cookie-file", help="Local file with account B's Cookie/auth header lines")
+    p.add_argument("--auth-file", help="Burp export captured as account B; Onyx pulls B's auth headers from it (preferred)")
     p.add_argument("--out", default="onyx-runs")
     p.add_argument("--delay", type=float, default=1.0, help="Seconds between requests (minimum 0.5)")
     p.add_argument("--max", type=int, default=100, help="Maximum requests to replay")

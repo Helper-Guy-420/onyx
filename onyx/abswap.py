@@ -169,3 +169,23 @@ def render_swap_report(results: list[dict], program: str) -> str:
                      f"{r['original_status']} | {r['swap_status']} | "
                      f"{r['verdict']} |")
     return "\n".join(lines) + "\n"
+
+
+def extract_b_auth(items: list[dict], scope) -> tuple[str, dict | None]:
+    """Pull B's auth headers from B's own Burp export.
+
+    Uses the most recent in-scope request that carries a Cookie or an
+    auth/session header, so cookie + token always come from the same
+    session (hand-copied pairs often mismatch). Returns (header_lines,
+    that_request) for a preflight check; ("", None) if none found.
+    """
+    for it in reversed(items):
+        if not scope.check(it["url"])[0]:
+            continue
+        headers, _ = parse_raw_request(it.get("request") or "")
+        picked = {k: v for k, v in headers.items()
+                  if k.lower() == "cookie" or _AUTH_HEADER.search(k)}
+        if picked:
+            lines = "\n".join(f"{k}: {v}" for k, v in picked.items())
+            return lines, it
+    return "", None
