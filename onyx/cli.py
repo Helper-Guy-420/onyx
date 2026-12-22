@@ -248,6 +248,11 @@ def cmd_probe(args) -> int:
         print("No authenticated in-scope request found in the auth export.",
               file=sys.stderr)
         return 2
+    if item is not None:
+        status = replay(item, auth, getattr(scope, "extra_headers", None))[0]
+        if status == 401:
+            print("Warning: account B session looks dead (preflight 401). "
+                  "Log in fresh as B and re-export before trusting results.")
     print(f"Probing sensitive endpoints on {args.base} as account B "
           f"(read-only, one every {max(args.delay, 0.5):.1f}s).")
     results = run_probe(args.base, auth, scope,

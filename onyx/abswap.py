@@ -204,7 +204,9 @@ def extract_b_auth(items: list[dict], scope) -> tuple[str, dict | None]:
     session (hand-copied pairs often mismatch). Returns (header_lines,
     that_request) for a preflight check; ("", None) if none found.
     """
-    for it in reversed(items):
+    ordered = sorted(items, key=lambda it: (
+        200 <= int(it.get("status") or 0) < 400))
+    for it in reversed(ordered):
         if not scope.check(it["url"])[0]:
             continue
         headers, _ = parse_raw_request(it.get("request") or "")
