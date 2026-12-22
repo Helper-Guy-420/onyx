@@ -259,3 +259,75 @@ class BurpAndJsTests(unittest.TestCase):
         self.assertIn("user_id", out["params"])
         self.assertTrue(out["secrets"])
         self.assertNotIn("abcd1234efgh5678", json.dumps(out))
+
+
+class TestAbSwap(unittest.TestCase):
+    def _scope(self):
+        from onyx.scope import Scope
+        return Scope(program="test", authorized_targets=["127.0.0.1"],
+                     exclusions=[], authorization_attestation="mine",
+                     start_date=date(2020, 1, 1), end_date=date(2030, 1, 1))
+
+    def test_selects_only_id_carrying_authed_in_scope_gets(self):
+        from onyx.abswap import select_candidates
+        base = "http://127.0.0.1:9"
+        items = [
+            {"url": f"{base}/api/keys/12345", "method": "GET", "status": "200",
+             "request": "GET / HTTP/1.1\nCookie: a=1\n\n"},
+            {"url": f"{base}/api/keys/12345", "method": "DELETE", "status": "200",
+             "request": "DELETE / HTTP/1.1\nCookie: a=1\n\n"},
+            {"url": f"{base}/api/settings", "method": "GET", "status": "200",
+             "request": "GET / HTTP/1.1\nCookie: a=1\n\n"},
+            {"url": "http://evil.example/api/keys/12345", "method": "GET",
+             "status": "200", "request": "GET / HTTP/1.1\nCookie: a=1\n\n"},
+            {"url": f"{base}/api/keys?user_id=777", "method": "GET",
+             "status": "200", "request": "GET / HTTP/1.1\n\n"},
+        ]
+        picked = select_candidates(items, self._scope(), False, 100)
+        self.assertEqual([p["url"] for p in picked],
+                         [f"{base}/api/keys/12345"])
+        picked = select_candidates(items, self._scope(), True, 100)
+        self.assertEqual(len(picked), 2)
+
+    def test_replay_swaps_cookie_and_flags_candidates(self):
+        import threading
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        from onyx.abswap import run_swap
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                cookie = self.headers.get("Cookie", "")
+                if self.path == "/api/leaky/111" and "b=2" in cookie:
+                    body, code = b"a-data", 200
+                elif "b=2" in cookie:
+                    body, code = b"no", 403
+                else:
+                    body, code = b"ok", 200
+                self.send_response(code)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        server = HTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            port = server.server_address[1]
+            items = [
+                {"url": f"http://127.0.0.1:{port}/api/keys/12345",
+                 "method": "GET", "status": "200",
+                 "request": "GET / HTTP/1.1\nCookie: a=1\n\n"},
+                {"url": f"http://127.0.0.1:{port}/api/leaky/111",
+                 "method": "GET", "status": "200",
+                 "request": "GET / HTTP/1.1\nCookie: a=1\n\n"},
+            ]
+            results = run_swap(items, self._scope(), "b=2", delay=0.5,
+                               sleep=lambda s: None)
+            self.assertEqual(results[0]["swap_status"], 403)
+            self.assertEqual(results[0]["verdict"], "blocked")
+            self.assertEqual(results[1]["swap_status"], 200)
+            self.assertTrue(results[1]["verdict"].startswith("CANDIDATE"))
+        finally:
+            server.shutdown()

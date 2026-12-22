@@ -262,3 +262,19 @@ update.example.json   copy to update.json to enable auto-update
 manifest.example.json sample update manifest
 PUBLISHING.md     release checklist
 ```
+
+## A/B swapper (v1.3.0)
+
+Replay account A's object requests with account B's session, automatically:
+
+1. Browse the target as account A through Burp; export HTTP history (XML).
+2. Log in as account B, copy B's `Cookie:` header value from any request
+   in Burp history into a local file, e.g. `cookie-b.txt`. Keep it private;
+   Onyx never logs it.
+3. Run:
+   `python3 -m onyx ab-swap --scope scope.json --file ~/Downloads/history.xml --cookie-file cookie-b.txt`
+4. Onyx scope-checks every URL, asks before sending, replays GET/HEAD
+   requests carrying object IDs at most 2/second, and writes
+   `ab-swap-report.md`. 2xx responses are candidates to verify manually.
+   Add `--allow-mutating` only when you deliberately want POST/PUT/PATCH/
+   DELETE replayed too.

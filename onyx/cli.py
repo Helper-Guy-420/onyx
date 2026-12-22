@@ -17,6 +17,7 @@ from pathlib import Path
 from . import __version__
 from .audit import AuditLog
 from .checkpoints import Checkpointer
+from .abswap import render_swap_report, run_swap, select_candidates
 from .burp import analyse, load_history, render_checklist
 from .crawler import Crawler
 from .privesc import collect_local_enumeration
@@ -137,6 +138,52 @@ def cmd_burp(args) -> int:
     return 0
 
 
+def cmd_ab_swap(args) -> int:
+    scope = _load_scope_or_exit(args.scope)
+    history = Path(args.file)
+    cookie_file = Path(args.cookie_file)
+    if not history.is_file():
+        print(f"Onyx refused: history file not found: {history}", file=sys.stderr)
+        return 2
+    if not cookie_file.is_file():
+        print(f"Onyx refused: cookie file not found: {cookie_file}", file=sys.stderr)
+        return 2
+    cookie_b = cookie_file.read_text(encoding="utf-8").strip()
+    if not cookie_b:
+        print("Onyx refused: cookie file is empty.", file=sys.stderr)
+        return 2
+    items = load_history(history)
+    candidates = select_candidates(items, scope, args.allow_mutating, args.max)
+    print(f"{len(candidates)} candidate request(s) from account A will be "
+          f"replayed with account B's session against {scope.program}, "
+          f"one every {max(0.5, args.delay):.1f}s"
+          + ("" if args.allow_mutating else " (GET/HEAD only)") + ".")
+    if not candidates:
+        print("Nothing to replay. Browse more logged-in, ID-carrying pages "
+              "as account A and re-export.")
+        return 0
+    if not args.yes:
+        answer = input("Send these requests now? [y/N] ").strip().lower()
+        if answer not in ("y", "yes"):
+            print("Aborted. Nothing was sent.")
+            return 0
+    run_dir = _run_dir(args.out)
+    audit = AuditLog(run_dir / "audit.jsonl")
+    audit.log("ab_swap_start", program=scope.program, candidates=len(candidates),
+              allow_mutating=args.allow_mutating)
+    results = run_swap(items, scope, cookie_b, delay=args.delay,
+                       allow_mutating=args.allow_mutating,
+                       max_requests=args.max, audit=audit)
+    report = run_dir / "ab-swap-report.md"
+    report.write_text(render_swap_report(results, scope.program),
+                      encoding="utf-8")
+    found = sum(1 for r in results if r["verdict"].startswith("CANDIDATE"))
+    print(f"Replayed {len(results)} request(s): {found} candidate(s) "
+          f"returned 2xx as account B.")
+    print(f"Report: {report}")
+    return 0
+
+
 def cmd_enum_local(args) -> int:
     scope = _load_scope_or_exit(args.scope)
     run_dir = _run_dir(args.out)
@@ -221,6 +268,17 @@ def main(argv=None) -> int:
     p.add_argument("--file", required=True, help="Burp XML export or HAR file")
     p.add_argument("--out", default="onyx-runs")
     p.set_defaults(func=cmd_burp)
+
+    p = sub.add_parser("ab-swap", help="Replay account A's ID-carrying requests with account B's cookie (scope-checked, rate-limited)")
+    p.add_argument("--scope", required=True)
+    p.add_argument("--file", required=True, help="Burp XML export or HAR captured as account A")
+    p.add_argument("--cookie-file", required=True, help="Local file containing account B's Cookie header value")
+    p.add_argument("--out", default="onyx-runs")
+    p.add_argument("--delay", type=float, default=1.0, help="Seconds between requests (minimum 0.5)")
+    p.add_argument("--max", type=int, default=100, help="Maximum requests to replay")
+    p.add_argument("--allow-mutating", action="store_true", help="Also replay POST/PUT/PATCH/DELETE (default: GET/HEAD only)")
+    p.add_argument("--yes", action="store_true", help="Skip the send confirmation prompt")
+    p.set_defaults(func=cmd_ab_swap)
 
     p = sub.add_parser("enum-local", help="Local privilege-escalation enumeration (evidence only)")
     p.add_argument("--scope", required=True)
