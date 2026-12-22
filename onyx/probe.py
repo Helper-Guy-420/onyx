@@ -28,11 +28,25 @@ ENDPOINTS = [
 ]
 
 
+def discovered_paths(items: list[dict]) -> list[str]:
+    """Every distinct API path seen in a captured history."""
+    from urllib.parse import urlparse
+    paths = []
+    for it in items:
+        path = urlparse(it.get("url") or "").path
+        if "/api/" in path and path not in paths:
+            paths.append(path)
+    return paths
+
+
 def run_probe(base_url: str, auth: str, scope, extra_headers=None,
-              delay: float = 1.0, sender=replay, sleep=time.sleep) -> list[dict]:
+              delay: float = 1.0, sender=replay, sleep=time.sleep,
+              extra_paths: list[str] | None = None) -> list[dict]:
     delay = max(delay, 0.5)
     results = []
-    for path in ENDPOINTS:
+    paths = list(ENDPOINTS) + [p for p in (extra_paths or [])
+                               if p not in ENDPOINTS]
+    for path in paths:
         url = urljoin(base_url.rstrip("/") + "/", path.lstrip("/"))
         if not scope.check(url)[0]:
             results.append({"url": url, "status": 0, "length": 0,

@@ -19,7 +19,7 @@ from .audit import AuditLog
 from .checkpoints import Checkpointer
 from .abswap import (extract_b_auth, render_swap_report, replay,
                     run_swap, select_candidates)
-from .probe import render_probe, run_probe
+from .probe import discovered_paths, render_probe, run_probe
 from .recon import render_recon, run_recon
 from .burp import analyse, load_history, render_checklist
 from .crawler import Crawler
@@ -255,9 +255,14 @@ def cmd_probe(args) -> int:
                   "Log in fresh as B and re-export before trusting results.")
     print(f"Probing sensitive endpoints on {args.base} as account B "
           f"(read-only, one every {max(args.delay, 0.5):.1f}s).")
+    extra = []
+    for hist in (args.history or []):
+        extra += discovered_paths(load_history(Path(hist)))
+    if extra:
+        print(f"Plus {len(extra)} endpoint(s) discovered from history.")
     results = run_probe(args.base, auth, scope,
                         getattr(scope, "extra_headers", None),
-                        delay=args.delay)
+                        delay=args.delay, extra_paths=extra)
     run_dir = _run_dir(args.out)
     report = run_dir / "probe-report.md"
     report.write_text(render_probe(results, scope.program, args.base),
@@ -379,6 +384,8 @@ def main(argv=None) -> int:
     p.add_argument("--base", required=True)
     p.add_argument("--auth-file", required=True)
     p.add_argument("--delay", type=float, default=1.0)
+    p.add_argument("--history", action="append",
+                   help="Burp export to mine for extra endpoints (repeatable)")
     p.add_argument("--out", default="onyx-runs")
     p.set_defaults(func=cmd_probe)
 

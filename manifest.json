@@ -1,6 +1,6 @@
 {
-  "version": "1.6.2",
-  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.6.2.zip.b64",
-  "sha256": "345f3f0bd98e6cc5dde08a12d11b5ad609d161608b5c15b310287ec5bab10a32",
-  "notes": "Auth picker prefers successful requests; probe preflight warning"
+  "version": "1.7.0",
+  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.7.0.zip.b64",
+  "sha256": "1498633bf800b0c6b4a6c9afe90a165924d74e7d2944e2b34ba4f781ef4439bc",
+  "notes": "Probe mines endpoints from captured history (--history)"
 }
