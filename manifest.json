@@ -1,6 +1,6 @@
 {
-  "version": "1.11.1",
-  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.11.1.zip.b64",
-  "sha256": "fb719efe65e40691ac2e62028df876fb6d0d9ef3cd4fe60a6f0b0dd1b2acb543",
-  "notes": "Fix intel command (HackerOne 406 -> bugbounty.fyi source)"
+  "version": "1.12.0",
+  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.12.0.zip.b64",
+  "sha256": "c8c2ec98a0b5bd7ef0cbe4e05b25c71fbf86e36397f262598c76811c1ebfa941",
+  "notes": "Target brief command: intel + archived paths + rich surfaces"
 }

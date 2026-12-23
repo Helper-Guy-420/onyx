@@ -21,6 +21,7 @@ from .abswap import (extract_b_auth, render_swap_report, replay,
                     run_swap, select_candidates)
 from .checks import render_checks, run_checks
 from .intel import fetch_hacktivity, render_intel
+from .brief import build_brief, render_brief
 from .snapshot import diff_snapshots, render_diff, take_snapshot
 from .probe import discovered_paths, render_probe, run_probe
 from .recon import render_recon, run_recon
@@ -308,6 +309,18 @@ def cmd_intel(args) -> int:
     return 0
 
 
+def cmd_brief(args) -> int:
+    scope = _load_scope_or_exit(args.scope)
+    hosts = [t.replace("*.", "") for t in scope.authorized_targets]
+    brief = build_brief(args.handle, hosts)
+    run_dir = _run_dir(args.out)
+    report = run_dir / "brief.md"
+    report.write_text(render_brief(brief), encoding="utf-8")
+    print(f"Target brief for {args.handle} written.")
+    print(f"Report: {report}")
+    return 0
+
+
 def cmd_snapshot(args) -> int:
     scope = _load_scope_or_exit(args.scope)
     items = load_history(Path(args.file))
@@ -468,6 +481,12 @@ def main(argv=None) -> int:
     p.add_argument("--handle", required=True, help="HackerOne program handle, e.g. fronthq")
     p.add_argument("--out", default="onyx-runs")
     p.set_defaults(func=cmd_intel)
+
+    p = sub.add_parser("brief", help="Target brief: intel + archived paths + rich surfaces")
+    p.add_argument("--scope", required=True)
+    p.add_argument("--handle", required=True)
+    p.add_argument("--out", default="onyx-runs")
+    p.set_defaults(func=cmd_brief)
 
     p = sub.add_parser("snapshot", help="Snapshot target surface; re-run to diff changes")
     p.add_argument("--scope", required=True)
