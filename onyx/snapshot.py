@@ -30,8 +30,15 @@ def take_snapshot(items, scope, auth, delay=1.0, sleep=time.sleep, fetch=_fetch)
     js_urls = [it["url"] for it in items
                if scope.check(it.get("url") or "")[0]
                and urlparse(it["url"]).path.endswith(".js")][:10]
-    mined = []
     checked = 0
+    if not js_urls and urls:
+        checked += 1
+        status, _h, body = fetch(urls[0], headers)
+        if status == 200 and body:
+            import re as _re
+            for src in _re.findall(r'<script[^>]+src=["\']([^"\']+)', body):
+                js_urls.append(urljoin(urls[0], src))
+    mined = []
     for u in dict.fromkeys(js_urls):
         if checked:
             sleep(delay)

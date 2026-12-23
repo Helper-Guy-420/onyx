@@ -1,6 +1,6 @@
 {
-  "version": "1.10.0",
-  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.10.0.zip.b64",
-  "sha256": "332855f13372821a87aabbea6eab17659669b31bfdb49825c4d78b77f8ca2011",
-  "notes": "New snapshot command: baseline a target surface, diff changes later"
+  "version": "1.10.1",
+  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.10.1.zip.b64",
+  "sha256": "baf09f0110dce3093c6db2c7535d6abc09d0c94583ff4c7073110fa57425afca",
+  "notes": "JS mining discovers scripts from app HTML (CDN assets included)"
 }
