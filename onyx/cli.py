@@ -19,6 +19,7 @@ from .audit import AuditLog
 from .checkpoints import Checkpointer
 from .abswap import (extract_b_auth, render_swap_report, replay,
                     run_swap, select_candidates)
+from .checks import render_checks, run_checks
 from .probe import discovered_paths, render_probe, run_probe
 from .recon import render_recon, run_recon
 from .burp import analyse, load_history, render_checklist
@@ -274,6 +275,24 @@ def cmd_probe(args) -> int:
     return 0
 
 
+def cmd_checks(args) -> int:
+    scope = _load_scope_or_exit(args.scope)
+    items = load_history(Path(args.file))
+    auth, _item = extract_b_auth(load_history(Path(args.auth_file)), scope)
+    print("Running CORS / open-redirect / reflected-input / GraphQL checks "
+          f"on history URLs (one every {max(args.delay, 0.5):.1f}s).")
+    result = run_checks(items, scope, auth, delay=args.delay)
+    run_dir = _run_dir(args.out)
+    report = run_dir / "checks-report.md"
+    report.write_text(render_checks(result, scope.program), encoding="utf-8")
+    print(f"Sent {result['requests']} request(s): "
+          f"{len(result['findings'])} candidate finding(s).")
+    for f in result["findings"]:
+        print(f"  {f['check']}: {f['url']}")
+    print(f"Report: {report}")
+    return 0
+
+
 def cmd_enum_local(args) -> int:
     scope = _load_scope_or_exit(args.scope)
     run_dir = _run_dir(args.out)
@@ -388,6 +407,14 @@ def main(argv=None) -> int:
                    help="Burp export to mine for extra endpoints (repeatable)")
     p.add_argument("--out", default="onyx-runs")
     p.set_defaults(func=cmd_probe)
+
+    p = sub.add_parser("checks", help="CORS / open-redirect / reflected-input / GraphQL checks on history URLs")
+    p.add_argument("--scope", required=True)
+    p.add_argument("--file", required=True, help="Burp export to mine URLs from")
+    p.add_argument("--auth-file", required=True, help="Burp export with your session")
+    p.add_argument("--delay", type=float, default=1.0)
+    p.add_argument("--out", default="onyx-runs")
+    p.set_defaults(func=cmd_checks)
 
     p = sub.add_parser("enum-local", help="Local privilege-escalation enumeration (evidence only)")
     p.add_argument("--scope", required=True)

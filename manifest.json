@@ -1,6 +1,6 @@
 {
-  "version": "1.7.1",
-  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.7.1.zip.b64",
-  "sha256": "ab175595c2295c1296746939199cfe6c2670d0c7f3bbd95c29147abc07cf3caa",
-  "notes": "Auth picker prefers main app host; login pages no longer count as candidates"
+  "version": "1.8.0",
+  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.8.0.zip.b64",
+  "sha256": "e8e46d2f813b01acd4e65341ee28acd98595aee772d07df0e45d9ebf10892383",
+  "notes": "New checks command: CORS, open redirect, reflected input, GraphQL introspection"
 }
