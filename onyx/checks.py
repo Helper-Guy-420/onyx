@@ -140,7 +140,10 @@ def run_checks(items, scope, auth, delay=1.0, sleep=time.sleep, fetch=_fetch):
         for start in urls[:15]:
             url = start
             for _hop in range(4):
-                status, hdrs, body = hit(url)
+                if checked:
+                    sleep(delay)
+                checked += 1
+                status, hdrs, body = fetch(url, {})
                 if status in (301, 302, 303, 307, 308) and hdrs.get("Location"):
                     url = urljoin(url, hdrs["Location"])
                     continue

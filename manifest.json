@@ -1,6 +1,6 @@
 {
-  "version": "1.10.3",
-  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.10.3.zip.b64",
-  "sha256": "8202bc4be04017de265db4ac1d89f3621a6f810477f8ded577aa6ba3b9d16cbb",
-  "notes": "JS discovery tries more pages, reads link preloads, reports debug"
+  "version": "1.10.4",
+  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.10.4.zip.b64",
+  "sha256": "ed1b0260b0f25f32c5676f10164ce945db52e93edcbd7e4867d11c71d8ca9906",
+  "notes": "JS discovery fetches public pages without B cookie"
 }
