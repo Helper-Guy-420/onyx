@@ -135,8 +135,9 @@ def run_checks(items, scope, auth, delay=1.0, sleep=time.sleep, fetch=_fetch):
             js_urls.append(u)
     # Also discover scripts from the app's own HTML (assets often live
     # on a CDN host; fetching public JS is fine, probing stays in scope).
+    discovery = []
     if not js_urls:
-        for start in urls[:5]:
+        for start in urls[:15]:
             url = start
             for _hop in range(4):
                 status, hdrs, body = hit(url)
@@ -147,6 +148,10 @@ def run_checks(items, scope, auth, delay=1.0, sleep=time.sleep, fetch=_fetch):
             if status == 200 and body:
                 for src in re.findall(r'<script[^>]+src=["\']([^"\']+)', body):
                     js_urls.append(urljoin(url, src))
+                for src in re.findall(r'<link[^>]+href=["\']([^"\']+\.js[^"\']*)', body):
+                    js_urls.append(urljoin(url, src))
+            discovery.append(f"{start} -> {status} ({len(body)} bytes, "
+                             f"{body.count('<script')} script tags)")
             if js_urls:
                 break
     mined = []
@@ -177,7 +182,7 @@ def run_checks(items, scope, auth, delay=1.0, sleep=time.sleep, fetch=_fetch):
                                            f"({len(body)} bytes) as B — verify it should"})
     return {"urls_considered": len(urls), "requests": checked, "findings": findings,
             "js_files": len(js_urls[:10]), "js_routes": len(summary["routes"]),
-            "js_new_routes": len(new_routes)}
+            "js_new_routes": len(new_routes), "discovery": discovery}
 
 
 def render_checks(result, program):
@@ -188,6 +193,7 @@ def render_checks(result, program):
              f"JS mining: {result.get('js_files', 0)} script(s), "
              f"{result.get('js_routes', 0)} route(s) found, "
              f"{result.get('js_new_routes', 0)} new route(s) probed.", "",
+             *[f"Discovery: {d}" for d in result.get("discovery", [])], "",
              "Candidates are not proof: verify manually before reporting.", ""]
     if result["findings"]:
         for f in result["findings"]:
