@@ -31,10 +31,14 @@ _AUTH_HEADER = re.compile(r"auth|session|token|api[-_]?key|csrf|xsrf", re.I)
 _OBJECT_PATH = re.compile(
     r"/(folders|files|file_actions|bundles|users|groups|api_keys|2fa|"
     r"public_keys|permissions|automations|workspaces|partners|secrets|"
-    r"sso_strategies|gpg_keys|behaviors)/[^/]+", re.I)
+    r"sso_strategies|gpg_keys|behaviors|accounts|connections|datasets|"
+    r"uploads|cohorts|streams|targets|outcomes|pipelines|recommenders|"
+    r"scopes|webhook_endpoints|traits|events)/[^/]+", re.I)
 _SENSITIVE_COLLECTION = re.compile(
     r"/(partners|secrets|automations|sso_strategies|gpg_keys|users|groups|"
-    r"api_keys|bundles|public_keys|behaviors|webhooks)/?$", re.I)
+    r"api_keys|bundles|public_keys|behaviors|webhooks|accounts|connections|"
+    r"datasets|uploads|cohorts|streams|targets|outcomes|pipelines|"
+    r"webhook_endpoints)/?$", re.I)
 
 
 def request_has_object_id(item: dict) -> bool:

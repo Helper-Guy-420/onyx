@@ -13,7 +13,7 @@ from urllib.parse import urljoin
 
 from .abswap import replay
 
-# Common sensitive collections (Files.com-style REST + generic).
+# Common sensitive collections (Files.com-style REST + Faraday /v1 + generic).
 ENDPOINTS = [
     "/api/rest/v1/users", "/api/rest/v1/groups", "/api/rest/v1/partners",
     "/api/rest/v1/secrets", "/api/rest/v1/automations",
@@ -26,16 +26,25 @@ ENDPOINTS = [
     "/api/rest/v1/syncs", "/api/rest/v1/remote_servers",
     "/api/rest/v1/inboxes", "/api/rest/v1/folder_behaviors",
     "/api/rest/v1/settings", "/api/rest/v1/admins",
+    # Faraday-style versioned API (api.faraday.ai/v1/...): tenant objects.
+    "/v1/accounts", "/v1/accounts/current", "/v1/me", "/v1/connections",
+    "/v1/datasets", "/v1/uploads", "/v1/cohorts", "/v1/streams",
+    "/v1/targets", "/v1/outcomes", "/v1/pipelines", "/v1/webhook_endpoints",
 ]
 
 
 def discovered_paths(items: list[dict]) -> list[str]:
-    """Every distinct API path seen in a captured history."""
+    """Every distinct API path seen in a captured history.
+
+    Covers /api/... and versioned /v1/... (Faraday) plus GraphQL paths.
+    Query strings are dropped so variants of one path probe only once.
+    """
     from urllib.parse import urlparse
     paths = []
     for it in items:
         path = urlparse(it.get("url") or "").path
-        if "/api/" in path and path not in paths:
+        if ("/api/" in path or path.startswith("/v1/")
+                or "/graphql" in path) and path not in paths:
             paths.append(path)
     return paths
 

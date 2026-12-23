@@ -1,6 +1,6 @@
 {
-  "version": "1.10.4",
-  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.10.4.zip.b64",
-  "sha256": "ed1b0260b0f25f32c5676f10164ce945db52e93edcbd7e4867d11c71d8ca9906",
-  "notes": "JS discovery fetches public pages without B cookie"
+  "version": "1.10.5",
+  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.10.5.zip.b64",
+  "sha256": "b681e67c7ec3b4807396e6a976a0297c985d31e80835a92faabe12e12f9f1183",
+  "notes": "Faraday-ready: tenant objects with name IDs, /v1 path mining"
 }
