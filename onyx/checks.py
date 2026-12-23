@@ -11,7 +11,9 @@ import json
 import time
 import urllib.error
 import urllib.request
-from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
+from urllib.parse import parse_qsl, urlencode, urljoin, urlparse, urlunparse
+
+from .jsmine import merge, mine_js
 
 MARKER = "onyx7f3a9probe"
 EVIL_ORIGIN = "https://evil.example.com"
@@ -123,7 +125,42 @@ def run_checks(items, scope, auth, delay=1.0, sleep=time.sleep, fetch=_fetch):
         if status == 200 and "__schema" in body:
             findings.append({"check": "graphql-introspection", "url": url,
                              "detail": "Introspection answered (often intended; check policy)"})
-    return {"urls_considered": len(urls), "requests": checked, "findings": findings}
+    # JS mining: fetch same-host scripts from history, extract routes,
+    # probe routes never clicked, flag shipped-secret patterns (masked).
+    js_urls = []
+    for it in items:
+        u = it.get("url") or ""
+        if scope.check(u)[0] and urlparse(u).path.endswith(".js") and u not in js_urls:
+            js_urls.append(u)
+    mined = []
+    for u in js_urls[:10]:
+        status, _h, body = hit(u)
+        if status == 200 and body:
+            mined.append(mine_js(body, u))
+    summary = merge(mined) if mined else {"routes": [], "params": [], "secrets": []}
+    for secret in summary["secrets"]:
+        findings.append({"check": "js-shipped-secret-pattern", "url": "(javascript)",
+                         "detail": f"{secret['kind']}: {secret['preview']} (masked; verify)"})
+    known_paths = {urlparse(u).path for u in urls}
+    base = None
+    for u in urls:
+        base = f"{urlparse(u).scheme}://{urlparse(u).hostname}"
+        break
+    new_routes = [r for r in summary["routes"]
+                  if r not in known_paths and "{" not in r and "$" not in r][:25]
+    if base:
+        for route in new_routes:
+            test = urljoin(base + "/", route.lstrip("/"))
+            if not scope.check(test)[0]:
+                continue
+            status, _h, body = hit(test)
+            if 200 <= status < 300 and body.strip() not in ("", "[]", "{}"):
+                findings.append({"check": "js-mined-route-answers", "url": test,
+                                 "detail": f"Route from JS returned {status} "
+                                           f"({len(body)} bytes) as B — verify it should"})
+    return {"urls_considered": len(urls), "requests": checked, "findings": findings,
+            "js_files": len(js_urls[:10]), "js_routes": len(summary["routes"]),
+            "js_new_routes": len(new_routes)}
 
 
 def render_checks(result, program):
@@ -131,6 +168,9 @@ def render_checks(result, program):
              f"Considered {result['urls_considered']} URL(s) from history, "
              f"sent {result['requests']} request(s). "
              f"{len(result['findings'])} candidate finding(s).", "",
+             f"JS mining: {result.get('js_files', 0)} script(s), "
+             f"{result.get('js_routes', 0)} route(s) found, "
+             f"{result.get('js_new_routes', 0)} new route(s) probed.", "",
              "Candidates are not proof: verify manually before reporting.", ""]
     if result["findings"]:
         for f in result["findings"]:
