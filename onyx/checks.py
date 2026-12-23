@@ -117,6 +117,29 @@ def run_checks(items, scope, auth, delay=1.0, sleep=time.sleep, fetch=_fetch):
                 findings.append({"check": "reflected-input", "url": test,
                                  "detail": f"{name} reflected in HTML (verify encoding manually)"})
 
+    # Injection error probes: SQL error signatures + SSTI math marker.
+    # Benign: a quote and {{7*7}}; candidates only, verify manually.
+    SQL_ERRORS = ["sql syntax", "mysql_fetch", "ora-01756", "postgresql query failed",
+                  "sqlite3.operationalerror", "unclosed quotation mark",
+                  "syntax error at or near", "microsoft ole db"]
+    for url in urls:
+        parts = urlparse(url)
+        params = parse_qsl(parts.query, keep_blank_values=True)
+        if not params:
+            continue
+        for name, _val in params[:3]:
+            for payload, kind in [("onyx'", "sqli-error"), ("{{7*7}}onyx", "ssti")]:
+                q = urlencode([(k, payload if k == name else v) for k, v in params])
+                test = urlunparse(parts._replace(query=q))
+                status, headers, body = hit(test)
+                low = body.lower()
+                if kind == "sqli-error" and any(e in low for e in SQL_ERRORS):
+                    findings.append({"check": "sqli-error-signature", "url": test,
+                                     "detail": f"{name} triggered a database error string (verify manually)"})
+                if kind == "ssti" and "49onyx" in body and "{{7*7}}" not in body:
+                    findings.append({"check": "ssti-candidate", "url": test,
+                                     "detail": f"{name} evaluated {{{{7*7}}}} to 49 (verify manually)"})
+
     # GraphQL introspection on discovered graphql-ish paths.
     gql_urls = [u for u in urls if "graphql" in urlparse(u).path.lower()]
     for url in gql_urls[:3]:

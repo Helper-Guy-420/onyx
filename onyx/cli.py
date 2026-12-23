@@ -20,6 +20,7 @@ from .checkpoints import Checkpointer
 from .abswap import (extract_b_auth, render_swap_report, replay,
                     run_swap, select_candidates)
 from .checks import render_checks, run_checks
+from .intel import fetch_hacktivity, render_intel
 from .snapshot import diff_snapshots, render_diff, take_snapshot
 from .probe import discovered_paths, render_probe, run_probe
 from .recon import render_recon, run_recon
@@ -294,6 +295,19 @@ def cmd_checks(args) -> int:
     return 0
 
 
+def cmd_intel(args) -> int:
+    result = fetch_hacktivity(args.handle)
+    run_dir = _run_dir(args.out)
+    report = run_dir / "intel.md"
+    report.write_text(render_intel(result), encoding="utf-8")
+    if result["error"]:
+        print(f"Intel: {result['error']}")
+    else:
+        print(f"{len(result['reports'])} disclosed report(s) for {args.handle}.")
+    print(f"Report: {report}")
+    return 0
+
+
 def cmd_snapshot(args) -> int:
     scope = _load_scope_or_exit(args.scope)
     items = load_history(Path(args.file))
@@ -449,6 +463,11 @@ def main(argv=None) -> int:
     p.add_argument("--delay", type=float, default=1.0)
     p.add_argument("--out", default="onyx-runs")
     p.set_defaults(func=cmd_checks)
+
+    p = sub.add_parser("intel", help="Disclosed HackerOne reports for a program (what paid, where)")
+    p.add_argument("--handle", required=True, help="HackerOne program handle, e.g. fronthq")
+    p.add_argument("--out", default="onyx-runs")
+    p.set_defaults(func=cmd_intel)
 
     p = sub.add_parser("snapshot", help="Snapshot target surface; re-run to diff changes")
     p.add_argument("--scope", required=True)
