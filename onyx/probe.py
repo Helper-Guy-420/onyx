@@ -7,6 +7,7 @@ Read-only GETs, polite delay, scope-checked, body previews truncated.
 """
 from __future__ import annotations
 
+import re
 import time
 from urllib.parse import urljoin
 
@@ -57,7 +58,9 @@ def run_probe(base_url: str, auth: str, scope, extra_headers=None,
         status, length = out[0], out[1]
         preview = out[2] if len(out) > 2 else ""
         empty = preview.strip() in ("", "[]", "{}", "null")
-        verdict = ("CANDIDATE — data returned" if 200 <= status < 300 and not empty
+        login_page = bool(re.search(r"<title>[^<]*(log ?in|sign ?in)", preview, re.I))
+        verdict = ("login page — session not accepted" if login_page
+                   else "CANDIDATE — data returned" if 200 <= status < 300 and not empty
                    else "empty 200" if 200 <= status < 300
                    else "blocked" if status in (401, 403, 404)
                    else "other")

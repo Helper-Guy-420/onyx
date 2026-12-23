@@ -156,7 +156,9 @@ def run_swap(items, scope, cookie_b, delay=1.0, allow_mutating=False,
         status, length = out[0], out[1]
         preview = out[2] if len(out) > 2 else ""
         empty = preview.strip() in ("", "[]", "{}", "null")
-        verdict = ("empty 200 — nothing leaked" if 200 <= status < 300 and empty
+        login_page = bool(re.search(r"<title>[^<]*(log ?in|sign ?in)", preview, re.I))
+        verdict = ("login page — B session not accepted, nothing leaked" if login_page
+                   else "empty 200 — nothing leaked" if 200 <= status < 300 and empty
                    else "CANDIDATE — verify manually" if 200 <= status < 300
                    else "blocked" if status in (401, 403, 404)
                    else "other")
@@ -204,8 +206,16 @@ def extract_b_auth(items: list[dict], scope) -> tuple[str, dict | None]:
     session (hand-copied pairs often mismatch). Returns (header_lines,
     that_request) for a preflight check; ("", None) if none found.
     """
-    ordered = sorted(items, key=lambda it: (
-        200 <= int(it.get("status") or 0) < 400))
+    from collections import Counter
+    hosts = Counter(urlparse(it["url"]).hostname for it in items
+                    if scope.check(it["url"])[0])
+    main_host = hosts.most_common(1)[0][0] if hosts else None
+    def rank(it):
+        path = urlparse(it["url"]).path.lower()
+        return (urlparse(it["url"]).hostname == main_host,
+                not any(w in path for w in ("login", "signin", "signup", "sign_up")),
+                200 <= int(it.get("status") or 0) < 400)
+    ordered = sorted(items, key=rank)
     for it in reversed(ordered):
         if not scope.check(it["url"])[0]:
             continue

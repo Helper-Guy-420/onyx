@@ -1,6 +1,6 @@
 {
-  "version": "1.7.0",
-  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.7.0.zip.b64",
-  "sha256": "1498633bf800b0c6b4a6c9afe90a165924d74e7d2944e2b34ba4f781ef4439bc",
-  "notes": "Probe mines endpoints from captured history (--history)"
+  "version": "1.7.1",
+  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.7.1.zip.b64",
+  "sha256": "ab175595c2295c1296746939199cfe6c2670d0c7f3bbd95c29147abc07cf3caa",
+  "notes": "Auth picker prefers main app host; login pages no longer count as candidates"
 }
