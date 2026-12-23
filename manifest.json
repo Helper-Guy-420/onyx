@@ -1,6 +1,6 @@
 {
-  "version": "1.9.0",
-  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.9.0.zip.b64",
-  "sha256": "a276be72019f93f370477a3f8397d5683296f56cd1c8996122cb4aab320e31e0",
-  "notes": "checks now mines JavaScript for hidden routes and shipped secrets"
+  "version": "1.10.0",
+  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.10.0.zip.b64",
+  "sha256": "332855f13372821a87aabbea6eab17659669b31bfdb49825c4d78b77f8ca2011",
+  "notes": "New snapshot command: baseline a target surface, diff changes later"
 }

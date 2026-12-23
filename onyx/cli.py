@@ -20,6 +20,7 @@ from .checkpoints import Checkpointer
 from .abswap import (extract_b_auth, render_swap_report, replay,
                     run_swap, select_candidates)
 from .checks import render_checks, run_checks
+from .snapshot import diff_snapshots, render_diff, take_snapshot
 from .probe import discovered_paths, render_probe, run_probe
 from .recon import render_recon, run_recon
 from .burp import analyse, load_history, render_checklist
@@ -293,6 +294,39 @@ def cmd_checks(args) -> int:
     return 0
 
 
+def cmd_snapshot(args) -> int:
+    scope = _load_scope_or_exit(args.scope)
+    items = load_history(Path(args.file))
+    auth, _item = extract_b_auth(load_history(Path(args.auth_file)), scope)
+    snap_dir = Path(args.out) / "snapshots"
+    snap_dir.mkdir(parents=True, exist_ok=True)
+    snap_file = snap_dir / f"{args.name}.json"
+    old = None
+    if snap_file.exists():
+        import json as _json
+        old = _json.loads(snap_file.read_text(encoding="utf-8"))
+    print(f"Snapshotting surface as '{args.name}' "
+          f"(one every {max(args.delay, 0.5):.1f}s).")
+    new = take_snapshot(items, scope, auth, delay=args.delay)
+    import json as _json
+    snap_file.write_text(_json.dumps(new, indent=2), encoding="utf-8")
+    if old is None:
+        print(render_diff(args.name, {}, first=True))
+        print(f"Baseline: {len(new['surface'])} path(s) in {snap_file}")
+    else:
+        diff = diff_snapshots(old, new)
+        run_dir = _run_dir(args.out)
+        report = run_dir / "snapshot-diff.md"
+        report.write_text(render_diff(args.name, diff, first=False),
+                          encoding="utf-8")
+        print(f"New: {len(diff['new'])}  Gone: {len(diff['gone'])}  "
+              f"Changed: {len(diff['changed'])}")
+        for path in diff["new"]:
+            print(f"  NEW {path}")
+        print(f"Report: {report}")
+    return 0
+
+
 def cmd_enum_local(args) -> int:
     scope = _load_scope_or_exit(args.scope)
     run_dir = _run_dir(args.out)
@@ -415,6 +449,15 @@ def main(argv=None) -> int:
     p.add_argument("--delay", type=float, default=1.0)
     p.add_argument("--out", default="onyx-runs")
     p.set_defaults(func=cmd_checks)
+
+    p = sub.add_parser("snapshot", help="Snapshot target surface; re-run to diff changes")
+    p.add_argument("--scope", required=True)
+    p.add_argument("--file", required=True)
+    p.add_argument("--auth-file", required=True)
+    p.add_argument("--name", required=True, help="Snapshot name, e.g. basecamp")
+    p.add_argument("--delay", type=float, default=1.0)
+    p.add_argument("--out", default="onyx-runs")
+    p.set_defaults(func=cmd_snapshot)
 
     p = sub.add_parser("enum-local", help="Local privilege-escalation enumeration (evidence only)")
     p.add_argument("--scope", required=True)
