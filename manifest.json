@@ -1,6 +1,6 @@
 {
-  "version": "1.11.0",
-  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.11.0.zip.b64",
-  "sha256": "bdf9a14fc4cddd2abd19025f11ed638cb6c9057a7bee361bc0a4fdf27ac15ca6",
-  "notes": "Disclosed-reports intel command; SQLi/SSTI error probes in checks"
+  "version": "1.11.1",
+  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.11.1.zip.b64",
+  "sha256": "fb719efe65e40691ac2e62028df876fb6d0d9ef3cd4fe60a6f0b0dd1b2acb543",
+  "notes": "Fix intel command (HackerOne 406 -> bugbounty.fyi source)"
 }
