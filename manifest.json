@@ -1,6 +1,6 @@
 {
-  "version": "1.10.1",
-  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.10.1.zip.b64",
-  "sha256": "baf09f0110dce3093c6db2c7535d6abc09d0c94583ff4c7073110fa57425afca",
-  "notes": "JS mining discovers scripts from app HTML (CDN assets included)"
+  "version": "1.10.2",
+  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.10.2.zip.b64",
+  "sha256": "3882f4c13b55c41c50fe31d9359897429cc92440efcaa90c986d03b4de59a15c",
+  "notes": "JS discovery follows redirects to reach app HTML"
 }

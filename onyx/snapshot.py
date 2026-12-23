@@ -34,7 +34,7 @@ def take_snapshot(items, scope, auth, delay=1.0, sleep=time.sleep, fetch=_fetch)
     if not js_urls and urls:
         checked += 1
         status, _h, body = fetch(urls[0], headers)
-        if status == 200 and body:
+        if status in (200,301,302,303,307,308) and body:
             import re as _re
             for src in _re.findall(r'<script[^>]+src=["\']([^"\']+)', body):
                 js_urls.append(urljoin(urls[0], src))

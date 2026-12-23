@@ -135,11 +135,20 @@ def run_checks(items, scope, auth, delay=1.0, sleep=time.sleep, fetch=_fetch):
             js_urls.append(u)
     # Also discover scripts from the app's own HTML (assets often live
     # on a CDN host; fetching public JS is fine, probing stays in scope).
-    if not js_urls and urls:
-        status, _h, body = hit(urls[0])
-        if status == 200 and body:
-            for src in re.findall(r'<script[^>]+src=["\']([^"\']+)', body):
-                js_urls.append(urljoin(urls[0], src))
+    if not js_urls:
+        for start in urls[:5]:
+            url = start
+            for _hop in range(4):
+                status, hdrs, body = hit(url)
+                if status in (301, 302, 303, 307, 308) and hdrs.get("Location"):
+                    url = urljoin(url, hdrs["Location"])
+                    continue
+                break
+            if status == 200 and body:
+                for src in re.findall(r'<script[^>]+src=["\']([^"\']+)', body):
+                    js_urls.append(urljoin(url, src))
+            if js_urls:
+                break
     mined = []
     for u in js_urls[:10]:
         status, _h, body = hit(u)
