@@ -42,6 +42,8 @@ from .learn import render_glossary, render_roadmap, render_status
 from .owasp import render_owasp
 from .plan import add_note, build_plan, list_notes, write_plan
 from .report_writer import write_report
+from .crypto import (check_cookie, decode_jwt, decode_text, encode_text,
+                     hash_text, identify_hash, lesson as crypto_lesson)
 from .resume import find_resume, fingerprint, save_checkpoint
 from .burp_guide import check_burp_import, render_burp_guide
 from .compare import compare_files, render_comparison
@@ -217,6 +219,24 @@ def cmd_note(args) -> int:
         print(f"Note saved: {path}")
         return 0
     print(list_notes(args.file))
+    return 0
+
+
+def cmd_crypto(args) -> int:
+    if args.action == "lesson":
+        print(crypto_lesson())
+    elif args.action == "encode":
+        print(encode_text(args.value))
+    elif args.action == "decode":
+        print(decode_text(args.value))
+    elif args.action == "hash":
+        print(hash_text(args.value))
+    elif args.action == "identify":
+        print(identify_hash(args.value))
+    elif args.action == "jwt":
+        print(decode_jwt(args.value))
+    elif args.action == "cookie":
+        print(check_cookie(args.value))
     return 0
 
 
@@ -737,6 +757,11 @@ def main(argv=None) -> int:
 
     p = sub.add_parser("owasp", help="OWASP coverage map: what Onyx checks and what remains manual")
     p.set_defaults(func=cmd_owasp)
+
+    p = sub.add_parser("crypto", help="Beginner cryptography lesson and local tools")
+    p.add_argument("action", choices=["lesson", "encode", "decode", "hash", "identify", "jwt", "cookie"])
+    p.add_argument("value", nargs="?", default="", help="Text, hash, JWT, or cookie value to inspect locally")
+    p.set_defaults(func=cmd_crypto)
 
     p = sub.add_parser("plan", help="Build a beginner testing plan before sending requests")
     p.add_argument("--out", default="onyx-plan.md")

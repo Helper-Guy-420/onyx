@@ -716,3 +716,15 @@ class TestLearningPackAndOwasp(unittest.TestCase):
         from onyx.owasp import owasp_label, render_owasp
         self.assertIn('A01 Broken Access Control', render_owasp())
         self.assertEqual(owasp_label('IDOR account B'), 'A01 Broken Access Control')
+
+
+class TestCryptoPack(unittest.TestCase):
+    def test_crypto_lesson_and_tools(self):
+        from onyx.crypto import (check_cookie, decode_jwt, encode_text,
+                                 hash_text, identify_hash, lesson)
+        self.assertIn('Encoding is NOT protection', lesson())
+        self.assertIn('aGVsbG8=', encode_text('hello'))
+        self.assertIn('SHA-256', hash_text('hello'))
+        self.assertIn('could be MD5', identify_hash('5d41402abc4b2a76b9719d911017c592'))
+        self.assertIn('demo-a', decode_jwt('eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJkZW1vLWEifQ.signature'))
+        self.assertIn('OK: Secure', check_cookie('session=demo; Secure; HttpOnly; SameSite=Lax'))
