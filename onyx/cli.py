@@ -42,6 +42,7 @@ from .learn import render_glossary, render_roadmap, render_status
 from .owasp import render_owasp
 from .plan import add_note, build_plan, list_notes, write_plan
 from .report_writer import write_report
+from .feedback import ask_feedback, feedback_url, write_feedback
 from .growth import render_checklist, render_report_check, render_scout, scout_questions
 from .selftest import run_selftest
 from .surfaces import map_surfaces, render_surfaces
@@ -452,6 +453,20 @@ def cmd_report_check(args) -> int:
         print(f"Onyx refused: report file not found: {args.file}", file=sys.stderr)
         return 2
     print(render_report_check(args.file))
+    return 0
+
+
+def cmd_feedback(args) -> int:
+    try:
+        text = ask_feedback()
+    except (EOFError, KeyboardInterrupt):
+        print("\nFeedback cancelled. Nothing was written or sent.")
+        return 1
+    path = write_feedback(text, args.out)
+    print(f"Feedback written: {path}")
+    print("Review it first. Remove secrets or private target data.")
+    print("Submit it here when ready:")
+    print(feedback_url(text))
     return 0
 
 
@@ -1103,6 +1118,10 @@ def main(argv=None) -> int:
     p = sub.add_parser("report-check", help="Check a report draft before submitting")
     p.add_argument("file", help="Report markdown/text file")
     p.set_defaults(func=cmd_report_check)
+
+    p = sub.add_parser("feedback", help="Build beginner feedback for GitHub Issues")
+    p.add_argument("--out", default="onyx-feedback.md")
+    p.set_defaults(func=cmd_feedback)
 
     p = sub.add_parser("aggress", help="Aggression pack: ID-format fuzz + header trust as B")
     p.add_argument("--scope", required=True)

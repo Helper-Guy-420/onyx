@@ -779,3 +779,11 @@ class TestGrowthPack(unittest.TestCase):
         self.assertIn('KALI-A-SECRET-1', render_checklist())
         score, lines = check_report('# Bug\nAffected asset https://app.example.com\nSteps to reproduce\nImpact\nEvidence HTTP 200\nRecommended fix\nAccount A owner, account B outsider')
         self.assertGreaterEqual(score, 85)
+
+
+class TestFeedback(unittest.TestCase):
+    def test_feedback_redacts_and_url(self):
+        from onyx.feedback import build_feedback, feedback_url
+        text = build_feedback({'title':'Confused','trying':'setup','screen':'plan','confused':'step 4','expected':'example','actual':'Cookie: session=abc123'})
+        self.assertNotIn('abc123', text)
+        self.assertIn('github.com/Helper-Guy-420/onyx/issues/new', feedback_url(text))

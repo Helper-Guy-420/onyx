@@ -18,6 +18,7 @@ MENU = [
     ("14", "Run local self-test", "selftest"),
     ("15", "Score a target", "scout"),
     ("16", "Rich test-data checklist", "checklist"),
+    ("17", "Send beginner feedback", "feedback"),
     ("0", "Quit", ""),
 ]
 
