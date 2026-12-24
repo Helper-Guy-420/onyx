@@ -728,3 +728,10 @@ class TestCryptoPack(unittest.TestCase):
         self.assertIn('could be MD5', identify_hash('5d41402abc4b2a76b9719d911017c592'))
         self.assertIn('demo-a', decode_jwt('eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJkZW1vLWEifQ.signature'))
         self.assertIn('OK: Secure', check_cookie('session=demo; Secure; HttpOnly; SameSite=Lax'))
+
+
+class TestFilesComFalsePositive(unittest.TestCase):
+    def test_success_zero_error_is_empty(self):
+        from onyx.verdict import classify_response
+        body='{"success":0,"error":{"message":"API key is required","code":250},"results":null}'
+        self.assertEqual(classify_response(200, body)[0], 'empty')

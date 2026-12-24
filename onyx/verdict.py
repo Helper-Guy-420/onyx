@@ -55,6 +55,12 @@ def _json_kind(data) -> str | None:
     keys = {str(key).lower() for key in data}
     if keys and keys <= _ERROR_KEYS:
         return "empty"
+    # Some APIs return HTTP 200 with success=0/false and an error object.
+    # That is a refusal, not leaked data.
+    success = next((value for key, value in data.items()
+                    if str(key).lower() == "success"), None)
+    if success in (0, False) and "error" in keys:
+        return "empty"
 
     data_values = [value for key, value in data.items()
                    if str(key).lower() in _DATA_KEYS]
@@ -62,7 +68,7 @@ def _json_kind(data) -> str | None:
         if any(not _is_empty_value(value) for value in data_values):
             return "candidate"
         other_keys = keys - _DATA_KEYS
-        if other_keys <= _METADATA_KEYS:
+        if other_keys <= _METADATA_KEYS | _ERROR_KEYS | {"success"}:
             return "empty"
 
     if keys and keys <= _METADATA_KEYS:
