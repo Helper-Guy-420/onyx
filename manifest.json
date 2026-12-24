@@ -1,7 +1,7 @@
 {
-  "version": "1.25.0",
-  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.25.0.zip.b64",
+  "version": "1.26.0",
+  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.26.0.zip.b64",
   "zip_b64": true,
-  "sha256": "94f1b2f2426c4987eebd817dee2337607c8fbd99ef20604e3ada796e347a8cb6",
-  "notes": "Onyx v1.25.0 - beginner README, Doctor example-scope warning, fresh-install tested"
+  "sha256": "b10331b41ef9acb2bda377586d363fb3ab583f964efc72c89b2298f9854dc410",
+  "notes": "Onyx v1.26.0 - Windows install guide tested on real Windows PC"
 }

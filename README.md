@@ -10,8 +10,8 @@ is happening in plain English and tells you what to type next.
 > guarantee a vulnerability on every target. A well-built target may have
 > nothing reachable. Candidates still need manual verification.
 
-> **Tested on:** Kali Linux / Debian-based Linux.
-> Windows and macOS are **not tested yet**.
+> **Tested on:** Kali Linux / Debian-based Linux and Windows PowerShell.
+> macOS is **not tested yet**.
 
 ## Who Onyx is for
 
@@ -146,3 +146,37 @@ repository you control. See `PUBLISHING.md` for release steps.
 
 Only point auto-update at a repository you trust: whoever controls the
 manifest and zip controls code that can land on your machine.
+
+## Windows install — beginner steps
+
+Tested on a real Windows PC with Python 3.14.11 and PowerShell:
+version, self-test 21/21, Doctor, demo, and start menu all worked.
+These are the exact beginner steps:
+
+1. Open a browser and go to `python.org/downloads`.
+2. Under Stable Releases, click **Download Windows installer (64-bit)**
+   for the latest stable Python 3 release.
+3. When the download finishes, click the downloaded installer file,
+   for example `python-3.14.11-amd64.exe`.
+4. In the installer window, tick **Add python.exe to PATH**.
+   This is the important checkbox. Do not skip it.
+5. Click **Install Now**.
+6. Download Onyx from GitHub:
+   https://github.com/Helper-Guy-420/onyx
+7. Unzip Onyx.
+8. Open the unzipped Onyx folder.
+9. Right-click in the folder and choose **Open in Terminal**,
+   or open PowerShell / Windows Terminal in that folder.
+10. Run:
+
+```powershell
+py -m onyx --version
+py -m onyx selftest
+py -m onyx doctor
+py -m onyx demo --check
+py -m onyx start
+```
+
+If `py` is not recognized, Python was probably installed without
+**Add python.exe to PATH**. Re-run the Python installer, tick that box,
+and try again in a new terminal window.
