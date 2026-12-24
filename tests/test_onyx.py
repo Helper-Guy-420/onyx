@@ -471,3 +471,50 @@ class TestProbe(unittest.TestCase):
         self.assertTrue(verdicts["users"].startswith("CANDIDATE"))
         self.assertEqual(verdicts["groups"], "empty 200")
         self.assertEqual(verdicts["partners"], "blocked")
+
+
+class TestFalsePositiveVerdicts(unittest.TestCase):
+    def test_empty_containers_and_metadata_are_not_candidates(self):
+        from onyx.verdict import classify_response
+        bodies = [
+            '{"_results": [], "_pagination": {"next": null}}',
+            '{"results": [], "query": "KALI-A-SECRET-1", "count": 0}',
+            '{"data": [], "meta": {"total": 0}}',
+            '{"_links": {"self": "https://example.test/inboxes"}, '
+            '"_results": []}',
+            '{"error": "not found", "message": "No results"}',
+            '<html><title>Sign in</title><input type="password"></html>',
+        ]
+        for body in bodies:
+            self.assertNotEqual(classify_response(200, body)[0],
+                                "candidate", body)
+
+    def test_actual_data_still_flags_candidate(self):
+        from onyx.verdict import classify_response
+        for body in ('{"_results": [{"id": "inb_123", "name": "Support"}]}',
+                     '{"id": "tea_123", "email": "a@example.test"}',
+                     '[{"id": 1, "name": "secret"}]'):
+            self.assertEqual(classify_response(200, body)[0],
+                             "candidate", body)
+
+
+class TestFaradayShapes(unittest.TestCase):
+    def test_swap_selects_faraday_tenant_objects(self):
+        from onyx.abswap import request_has_object_id
+        for url in ("https://api.faraday.ai/v1/connections/conn-abc",
+                    "https://api.faraday.ai/v1/datasets/my-dataset",
+                    "https://api.faraday.ai/v1/uploads/transactions/a.csv",
+                    "https://api.faraday.ai/v1/accounts/acct-xyz"):
+            self.assertTrue(request_has_object_id(
+                {"url": url, "method": "GET", "request": ""}), url)
+
+    def test_probe_discovers_v1_paths_once(self):
+        from onyx.probe import ENDPOINTS, discovered_paths
+        items = [{"url": "https://api.faraday.ai/v1/connections?x=1"},
+                 {"url": "https://api.faraday.ai/v1/connections?x=2"},
+                 {"url": "https://api.faraday.ai/v1/datasets"},
+                 {"url": "https://app.faraday.ai/login"}]
+        self.assertEqual(discovered_paths(items),
+                         ["/v1/connections", "/v1/datasets"])
+        self.assertIn("/v1/connections", ENDPOINTS)
+        self.assertIn("/v1/uploads", ENDPOINTS)

@@ -7,11 +7,11 @@ Read-only GETs, polite delay, scope-checked, body previews truncated.
 """
 from __future__ import annotations
 
-import re
 import time
 from urllib.parse import urljoin
 
 from .abswap import replay
+from .verdict import classify_response
 
 # Common sensitive collections (Files.com-style REST + Faraday /v1 + generic).
 ENDPOINTS = [
@@ -66,13 +66,13 @@ def run_probe(base_url: str, auth: str, scope, extra_headers=None,
         out = sender(item, auth, extra_headers)
         status, length = out[0], out[1]
         preview = out[2] if len(out) > 2 else ""
-        empty = preview.strip() in ("", "[]", "{}", "null")
-        login_page = bool(re.search(r"<title>[^<]*(log ?in|sign ?in)", preview, re.I))
-        verdict = ("login page — session not accepted" if login_page
-                   else "CANDIDATE — data returned" if 200 <= status < 300 and not empty
-                   else "empty 200" if 200 <= status < 300
-                   else "blocked" if status in (401, 403, 404)
-                   else "other")
+        kind, verdict = classify_response(status, preview)
+        if kind == "candidate":
+            verdict = "CANDIDATE — data returned"
+        elif kind == "empty":
+            verdict = "empty 200"
+        elif kind == "login":
+            verdict = "login page — session not accepted"
         results.append({"url": url, "status": status, "length": length,
                         "preview": preview, "verdict": verdict})
         sleep(delay)

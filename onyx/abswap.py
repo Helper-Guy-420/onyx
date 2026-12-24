@@ -19,6 +19,7 @@ import urllib.request
 from urllib.parse import parse_qsl, urlparse
 
 from .burp import _NUMERIC, _UUID, _looks_like_id
+from .verdict import classify_response
 
 _SAFE_METHODS = {"GET", "HEAD"}
 _SKIP_HEADERS = {"host", "cookie", "content-length", "connection",
@@ -159,13 +160,9 @@ def run_swap(items, scope, cookie_b, delay=1.0, allow_mutating=False,
             out = sender(it, cookie_b, getattr(scope, "extra_headers", None))
         status, length = out[0], out[1]
         preview = out[2] if len(out) > 2 else ""
-        empty = preview.strip() in ("", "[]", "{}", "null")
-        login_page = bool(re.search(r"<title>[^<]*(log ?in|sign ?in)", preview, re.I))
-        verdict = ("login page — B session not accepted, nothing leaked" if login_page
-                   else "empty 200 — nothing leaked" if 200 <= status < 300 and empty
-                   else "CANDIDATE — verify manually" if 200 <= status < 300
-                   else "blocked" if status in (401, 403, 404)
-                   else "other")
+        _kind, verdict = classify_response(status, preview)
+        if verdict.startswith("login page"):
+            verdict = "login page — B session not accepted, nothing leaked"
         results.append({"method": it["method"].upper(), "url": it["url"],
                         "original_status": it.get("status", ""),
                         "swap_status": status, "swap_length": length,

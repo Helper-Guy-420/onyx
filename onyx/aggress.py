@@ -10,6 +10,8 @@ from __future__ import annotations
 import time, urllib.request, urllib.error
 from urllib.parse import quote
 
+from .verdict import classify_response
+
 def _fetch(url, headers, method="GET"):
     req = urllib.request.Request(url, headers=headers, method=method)
     try:
@@ -40,14 +42,14 @@ def run_aggress(base, paths, auth_headers, scope, delay=1.0, sleep=time.sleep, f
             if not scope.check(test)[0]:
                 continue
             s, body = hit(test)
-            if 200 <= s < 300 and len(body) > 50:
+            if classify_response(s, body)[0] == "candidate" and len(body) > 50:
                 findings.append({"check": "id-format-variant", "url": test,
                                  "detail": f"{s} {len(body)} bytes as B — verify"})
         for hdr in ("X-HTTP-Method-Override: DELETE", "X-Original-URL: /admin",
                     "X-Rewrite-URL: /admin", "X-Forwarded-For: 127.0.0.1"):
             k, val = hdr.split(": ", 1)
             s, body = hit(url, {k: val})
-            if 200 <= s < 300 and len(body) > 50:
+            if classify_response(s, body)[0] == "candidate" and len(body) > 50:
                 findings.append({"check": "header-trust", "url": url,
                                  "detail": f"{hdr} -> {s} {len(body)} bytes — verify"})
     return {"requests": checked, "findings": findings}
