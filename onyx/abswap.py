@@ -19,7 +19,7 @@ import urllib.request
 from urllib.parse import parse_qsl, urlparse
 
 from .burp import _NUMERIC, _UUID, _looks_like_id
-from .verdict import classify_response
+from .verdict import assess_confidence, classify_response
 
 _SAFE_METHODS = {"GET", "HEAD"}
 _SKIP_HEADERS = {"host", "cookie", "content-length", "connection",
@@ -166,7 +166,9 @@ def run_swap(items, scope, cookie_b, delay=1.0, allow_mutating=False,
         results.append({"method": it["method"].upper(), "url": it["url"],
                         "original_status": it.get("status", ""),
                         "swap_status": status, "swap_length": length,
-                        "preview": preview, "verdict": verdict})
+                        "preview": preview, "verdict": verdict,
+                        "confidence": assess_confidence(
+                            status, preview, "ab_swap")})
         if audit is not None:
             audit.log("ab_swap", method=it["method"].upper(), url=it["url"],
                       swap_status=status, verdict=verdict)
@@ -174,7 +176,9 @@ def run_swap(items, scope, cookie_b, delay=1.0, allow_mutating=False,
 
 
 def render_swap_report(results: list[dict], program: str) -> str:
-    candidates = [r for r in results if r["verdict"].startswith("CANDIDATE")]
+    candidates = sorted(
+        [r for r in results if r["verdict"].startswith("CANDIDATE")],
+        key=lambda r: r.get("confidence", {}).get("score", 0), reverse=True)
     lines = [f"# A/B swap results — {program}", "",
              f"Replayed {len(results)} of account A's object request(s) "
              f"with account B's session. "
@@ -186,6 +190,11 @@ def render_swap_report(results: list[dict], program: str) -> str:
         for r in candidates:
             lines.append(f"- **{r['method']} {r['url']}** — as B: "
                          f"{r['swap_status']} ({r['swap_length']} bytes)")
+            conf = r.get("confidence") or {}
+            if conf:
+                lines.append(f"  - confidence: **{conf['label']} "
+                             f"({conf['score']}/100)** — {conf['why']}")
+                lines.append(f"  - next step: {conf['next_step']}")
             if r.get("preview"):
                 lines.append(f"  - body preview: `{r['preview'][:300]}`")
         lines.append("")

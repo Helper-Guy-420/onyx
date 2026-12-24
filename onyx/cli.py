@@ -31,6 +31,7 @@ from .crawler import Crawler
 from .privesc import collect_local_enumeration
 from .report import generate_report
 from .scope import Scope, ScopeError
+from .setup import build_scope, write_scope
 from .tools import run_all_tools
 from .updater import check_and_maybe_update, maybe_auto_update
 
@@ -60,6 +61,25 @@ def cmd_validate_scope(args) -> int:
         allowed, reason = scope.check(args.target)
         print(f"  target {args.target}: {'ALLOWED' if allowed else 'REFUSED'} ({reason})")
         return 0 if allowed else 1
+    return 0
+
+
+def cmd_setup(args) -> int:
+    try:
+        scope_data = build_scope()
+        path = write_scope(args.scope, scope_data, overwrite=args.force)
+        scope = Scope.load(path)
+    except (EOFError, KeyboardInterrupt):
+        print("\nSetup cancelled. Nothing was written.")
+        return 1
+    except (ValueError, FileExistsError, ScopeError) as exc:
+        print(f"Onyx setup stopped: {exc}", file=sys.stderr)
+        return 2
+    print(f"\nScope file written: {path}")
+    print(f"Scope OK: {scope.program}")
+    print("Next, check a target with:")
+    print(f"  python3 -m onyx validate-scope --scope {path} "
+          f"--target https://{scope.authorized_targets[0].replace('*.', 'app.')}")
     return 0
 
 
@@ -433,6 +453,13 @@ def main(argv=None) -> int:
                     "Scope-gated, checkpointed, fully audit-logged.")
     parser.add_argument("--version", action="version", version=f"Onyx {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("setup", help="Guided first-run setup: answer plain questions and Onyx writes your scope file")
+    p.add_argument("--scope", default="scope.json",
+                   help="Where to write the scope file (default: scope.json)")
+    p.add_argument("--force", action="store_true",
+                   help="Replace the scope file if it already exists")
+    p.set_defaults(func=cmd_setup)
 
     p = sub.add_parser("validate-scope", help="Check a scope file (and optionally a target)")
     p.add_argument("--scope", required=True)

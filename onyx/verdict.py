@@ -104,3 +104,79 @@ def classify_response(status: int, body: str) -> tuple[str, str]:
     if kind == "empty":
         return "empty", "empty 200 — nothing leaked"
     return "candidate", "CANDIDATE — verify manually"
+
+
+_SENSITIVE_KEY = re.compile(
+    r'"(?:email|username|name|owner|account|workspace|organization|'
+    r'api[_-]?key|token|secret|private|role|permission)"\s*:', re.I)
+
+
+def assess_confidence(status: int, body: str, context: str = "generic") -> dict:
+    """Explain how strongly a response looks like a real candidate.
+
+    The score is deliberately capped below 100: Onyx can rank evidence,
+    but only a person can prove the data belonged to someone else or
+    should not have been visible.
+    """
+    kind, _verdict = classify_response(status, body)
+    text = body or ""
+    if kind == "blocked":
+        return {"score": 5, "label": "Low",
+                "why": "The server blocked the request, so no data was shown.",
+                "next_step": "No action needed unless you expected this account to have access."}
+    if kind == "empty":
+        return {"score": 10, "label": "Low",
+                "why": "The request succeeded, but the response contained no actual records.",
+                "next_step": "Treat this as a false alarm unless the full response shows data Onyx could not see."}
+    if kind == "login":
+        return {"score": 10, "label": "Low",
+                "why": "The server returned a login page instead of the requested data.",
+                "next_step": "Check that the test account is still signed in, then try again only if needed."}
+    if kind != "candidate":
+        return {"score": 20, "label": "Low",
+                "why": "The response was unusual, but it did not clearly contain protected data.",
+                "next_step": "Look at the status and response manually before treating this as a finding."}
+
+    score = 45
+    reasons = ["the server returned a successful response with apparent data"]
+    try:
+        parsed = json.loads(text.strip())
+    except (ValueError, TypeError):
+        parsed = None
+    if isinstance(parsed, (dict, list)):
+        score += 15
+        reasons.append("the response contains structured records")
+    if _OBJECT_ID.search(text):
+        score += 15
+        reasons.append("it includes an object ID")
+    if _SENSITIVE_KEY.search(text):
+        score += 10
+        reasons.append("it includes account or identity fields")
+    if len(text) >= 500:
+        score += 5
+        reasons.append("the response is substantial, not just a status message")
+
+    if context == "ab_swap":
+        score += 10
+        reasons.append("account B received data from account A's object request")
+        next_step = ("Confirm the data belongs to account A, then repeat once "
+                     "cleanly as B before reporting.")
+    elif context == "probe":
+        score += 5
+        reasons.append("the endpoint is on Onyx's sensitive-endpoint list")
+        next_step = ("Check whether this account should be allowed to see "
+                     "these records, and compare with what the normal UI shows.")
+    elif context == "aggress":
+        score += 5
+        reasons.append("a changed request format or trusted header still returned data")
+        next_step = ("Compare this with the normal blocked request to prove "
+                     "the change made the difference.")
+    else:
+        next_step = "Verify who owns the data and whether this account should see it."
+
+    score = min(score, 95)
+    label = "High" if score >= 75 else "Medium" if score >= 50 else "Low"
+    why = "; ".join(reasons)
+    return {"score": score, "label": label,
+            "why": why[0].upper() + why[1:] + ".",
+            "next_step": next_step}

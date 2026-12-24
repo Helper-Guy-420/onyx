@@ -10,7 +10,7 @@ from __future__ import annotations
 import time, urllib.request, urllib.error
 from urllib.parse import quote
 
-from .verdict import classify_response
+from .verdict import assess_confidence, classify_response
 
 def _fetch(url, headers, method="GET"):
     req = urllib.request.Request(url, headers=headers, method=method)
@@ -44,20 +44,33 @@ def run_aggress(base, paths, auth_headers, scope, delay=1.0, sleep=time.sleep, f
             s, body = hit(test)
             if classify_response(s, body)[0] == "candidate" and len(body) > 50:
                 findings.append({"check": "id-format-variant", "url": test,
-                                 "detail": f"{s} {len(body)} bytes as B — verify"})
+                                 "detail": f"{s} {len(body)} bytes as B — verify",
+                                 "confidence": assess_confidence(s, body, "aggress")})
         for hdr in ("X-HTTP-Method-Override: DELETE", "X-Original-URL: /admin",
                     "X-Rewrite-URL: /admin", "X-Forwarded-For: 127.0.0.1"):
             k, val = hdr.split(": ", 1)
             s, body = hit(url, {k: val})
             if classify_response(s, body)[0] == "candidate" and len(body) > 50:
                 findings.append({"check": "header-trust", "url": url,
-                                 "detail": f"{hdr} -> {s} {len(body)} bytes — verify"})
+                                 "detail": f"{hdr} -> {s} {len(body)} bytes — verify",
+                                 "confidence": assess_confidence(s, body, "aggress")})
     return {"requests": checked, "findings": findings}
 
 def render_aggress(result, program):
     lines = [f"# Aggression pack — {program}", "",
              f"{result['requests']} request(s), {len(result['findings'])} candidate(s).",
              "Candidates are not proof: verify manually.", ""]
-    lines += [f"- **{f['check']}** {f['url']}\n  - {f['detail']}"
-              for f in result["findings"]] or ["No candidates."]
+    findings = sorted(result["findings"],
+                      key=lambda f: f.get("confidence", {}).get("score", 0),
+                      reverse=True)
+    for f in findings:
+        lines.append(f"- **{f['check']}** {f['url']}")
+        lines.append(f"  - {f['detail']}")
+        conf = f.get("confidence") or {}
+        if conf:
+            lines.append(f"  - confidence: **{conf['label']} "
+                         f"({conf['score']}/100)** — {conf['why']}")
+            lines.append(f"  - next step: {conf['next_step']}")
+    if not findings:
+        lines.append("No candidates.")
     return "\n".join(lines) + "\n"

@@ -518,3 +518,55 @@ class TestFaradayShapes(unittest.TestCase):
                          ["/v1/connections", "/v1/datasets"])
         self.assertIn("/v1/connections", ENDPOINTS)
         self.assertIn("/v1/uploads", ENDPOINTS)
+
+
+class TestConfidenceScores(unittest.TestCase):
+    def test_empty_and_blocked_are_low_confidence(self):
+        from onyx.verdict import assess_confidence
+        self.assertEqual(assess_confidence(200, '{"results": []}')['label'], 'Low')
+        self.assertEqual(assess_confidence(403, 'Forbidden')['score'], 5)
+
+    def test_ab_candidate_explains_evidence_and_next_step(self):
+        from onyx.verdict import assess_confidence
+        body = '{"id": "doc_123", "owner": "account-a", "email": "a@example.com"}'
+        result = assess_confidence(200, body, 'ab_swap')
+        self.assertEqual(result['label'], 'High')
+        self.assertLessEqual(result['score'], 95)
+        self.assertIn('account B', result['why'])
+        self.assertIn('account A', result['next_step'])
+
+
+class TestGuidedSetup(unittest.TestCase):
+    def test_wizard_builds_valid_scope(self):
+        from datetime import date
+        from onyx.scope import Scope
+        from onyx.setup import build_scope, write_scope
+        answers = iter([
+            'Example Program',
+            'https://app.example.com/login, api.example.com',
+            'admin.example.com',
+            '90',
+            'y',
+            'YES',
+        ])
+        data = build_scope(input_fn=lambda prompt: next(answers),
+                           print_fn=lambda *args: None,
+                           today=date(2026, 12, 24))
+        self.assertEqual(data['authorized_targets'],
+                         ['app.example.com', 'api.example.com'])
+        self.assertEqual(data['exclusions'], ['admin.example.com'])
+        self.assertEqual(data['end_date'], '2027-03-24')
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_scope(Path(tmp) / 'scope.json', data)
+            scope = Scope.load(path, today=date(2026, 12, 24))
+            self.assertTrue(scope.check('https://app.example.com/')[0])
+            self.assertFalse(scope.check('https://admin.example.com/')[0])
+            with self.assertRaises(FileExistsError):
+                write_scope(path, data)
+
+    def test_wizard_requires_explicit_authorization(self):
+        from onyx.setup import build_scope
+        answers = iter(['Example', 'app.example.com', '', '30', 'n', 'yes'])
+        with self.assertRaises(ValueError):
+            build_scope(input_fn=lambda prompt: next(answers),
+                        print_fn=lambda *args: None)

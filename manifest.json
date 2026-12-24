@@ -1,1 +1,1 @@
-{"notes":"Fewer false positives: empty results, metadata echoes, and login pages no longer flag as candidates","sha256":"3db3e024ac6b125d575658b1718480a1a48b2829d227af85bb0cb9bc851863c0","version":"1.13.1","zip_url":"https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.13.1.zip.b64"}
+{"notes":"Plain-English confidence scores and guided first-run setup","sha256":"e2d026a22ae6ddd9aa4fc81f147877f79ab43dc65fc9aac99a0e1444e1ac2907","version":"1.14.0","zip_url":"https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.14.0.zip.b64"}

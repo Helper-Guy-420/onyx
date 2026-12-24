@@ -11,7 +11,7 @@ import time
 from urllib.parse import urljoin
 
 from .abswap import replay
-from .verdict import classify_response
+from .verdict import assess_confidence, classify_response
 
 # Common sensitive collections (Files.com-style REST + Faraday /v1 + generic).
 ENDPOINTS = [
@@ -74,13 +74,17 @@ def run_probe(base_url: str, auth: str, scope, extra_headers=None,
         elif kind == "login":
             verdict = "login page — session not accepted"
         results.append({"url": url, "status": status, "length": length,
-                        "preview": preview, "verdict": verdict})
+                        "preview": preview, "verdict": verdict,
+                        "confidence": assess_confidence(
+                            status, preview, "probe")})
         sleep(delay)
     return results
 
 
 def render_probe(results: list[dict], program: str, base_url: str) -> str:
-    cands = [r for r in results if r["verdict"].startswith("CANDIDATE")]
+    cands = sorted(
+        [r for r in results if r["verdict"].startswith("CANDIDATE")],
+        key=lambda r: r.get("confidence", {}).get("score", 0), reverse=True)
     lines = [f"# Endpoint probe — {program}", "",
              f"Base: {base_url}  |  probed as account B, read-only GETs.",
              f"{len(results)} endpoint(s), {len(cands)} candidate(s) "
@@ -88,6 +92,11 @@ def render_probe(results: list[dict], program: str, base_url: str) -> str:
     for r in cands:
         lines.append(f"- **GET {r['url']}** — {r['status']} "
                      f"({r['length']} bytes)")
+        conf = r.get("confidence") or {}
+        if conf:
+            lines.append(f"  - confidence: **{conf['label']} "
+                         f"({conf['score']}/100)** — {conf['why']}")
+            lines.append(f"  - next step: {conf['next_step']}")
         if r["preview"]:
             lines.append(f"  - body preview: `{r['preview'][:300]}`")
     if not cands:
