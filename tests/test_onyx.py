@@ -787,3 +787,15 @@ class TestFeedback(unittest.TestCase):
         text = build_feedback({'title':'Confused','trying':'setup','screen':'plan','confused':'step 4','expected':'example','actual':'Cookie: session=abc123'})
         self.assertNotIn('abc123', text)
         self.assertIn('github.com/Helper-Guy-420/onyx/issues/new', feedback_url(text))
+
+
+class TestDoctorExampleScope(unittest.TestCase):
+    def test_doctor_warns_on_example_scope(self):
+        import tempfile
+        from pathlib import Path
+        from onyx.doctor import render_doctor, run_doctor
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, 'scope.json').write_text('{"program":"Example Program Name","authorized_targets":["app.example.com"],"exclusions":[],"start_date":"2026-01-01","end_date":"2027-01-01","authorization_attestation":"I confirm I am authorized to test these targets under this program, within these dates and its rules.","preapproved_categories":[]}')
+            text = render_doctor(run_doctor(cwd=tmp))
+            self.assertIn('example scope', text)
+            self.assertIn('[FIX] Scope file', text)

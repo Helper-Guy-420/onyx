@@ -37,16 +37,26 @@ def run_doctor(scope_path: str | None = None, cwd: str | Path = ".") -> list[dic
     if scope_path:
         try:
             scope = Scope.load(scope_path)
-            add("Scope file", True,
-                f"{scope.program}: {', '.join(scope.authorized_targets)}")
+            example = "example" in scope.program.lower() or any(
+                "example.com" in target for target in scope.authorized_targets)
+            add("Scope file", not example,
+                f"{scope.program}: {', '.join(scope.authorized_targets)}" +
+                (" This still looks like the example scope. Do not test yet."
+                 if example else ""),
+                "Run: python3 -m onyx setup --scope scope.json --force")
         except ScopeError as exc:
             add("Scope file", False, str(exc),
                 "Run: python3 -m onyx setup --scope scope.json")
     elif (cwd / "scope.json").is_file():
         try:
             scope = Scope.load(cwd / "scope.json")
-            add("Scope file", True,
-                f"scope.json found for {scope.program}.")
+            example = "example" in scope.program.lower() or any(
+                "example.com" in target for target in scope.authorized_targets)
+            add("Scope file", not example,
+                f"scope.json found for {scope.program}." +
+                (" This still looks like the example scope. Do not test yet."
+                 if example else ""),
+                "Run: python3 -m onyx setup --force")
         except ScopeError as exc:
             add("Scope file", False, str(exc),
                 "Fix scope.json or run: python3 -m onyx setup --force")

@@ -1,1 +1,7 @@
-{"notes":"Beginner feedback builder and GitHub issue templates","sha256":"274e8d355dc5019f393939a14b0cf2bee8fd51ab2ef44af8ace4d5cf8de20afa","version":"1.24.0","zip_url":"https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.24.0.zip.b64"}
+{
+  "version": "1.25.0",
+  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.25.0.zip.b64",
+  "zip_b64": true,
+  "sha256": "94f1b2f2426c4987eebd817dee2337607c8fbd99ef20604e3ada796e347a8cb6",
+  "notes": "Onyx v1.25.0 - beginner README, Doctor example-scope warning, fresh-install tested"
+}
