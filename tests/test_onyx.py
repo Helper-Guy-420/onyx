@@ -799,3 +799,12 @@ class TestDoctorExampleScope(unittest.TestCase):
             text = render_doctor(run_doctor(cwd=tmp))
             self.assertIn('example scope', text)
             self.assertIn('[FIX] Scope file', text)
+
+
+class TestWindowsSetup(unittest.TestCase):
+    def test_windows_setup_explains_levels(self):
+        from onyx.windows_setup import render_windows_setup
+        text=render_windows_setup()
+        self.assertIn("Python is required", text)
+        self.assertIn("Burp Suite Community is recommended", text)
+        self.assertIn("optional extras", text)

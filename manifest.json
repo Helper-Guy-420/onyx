@@ -1,7 +1,7 @@
 {
-  "version": "1.26.0",
-  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.26.0.zip.b64",
+  "version": "1.27.0",
+  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.27.0.zip.b64",
   "zip_b64": true,
-  "sha256": "b10331b41ef9acb2bda377586d363fb3ab583f964efc72c89b2298f9854dc410",
-  "notes": "Onyx v1.26.0 - Windows install guide tested on real Windows PC"
+  "sha256": "301403950e7e7da04cffbc789ece389ec8c5ee874736a471682eb1a6f5e9d902",
+  "notes": "Onyx v1.27.0 - Windows beginner setup helper"
 }
