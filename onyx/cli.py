@@ -54,6 +54,7 @@ from .burp_guide import check_burp_import, render_burp_guide
 from .compare import compare_files, render_comparison
 from .doctor import render_doctor, run_doctor
 from .windows_setup import render_windows_setup
+from .external_tools import render_beginner_tools
 from .false_alarms import (DEFAULT_PATH as FALSE_ALARM_PATH,
                            add_false_alarm, load_false_alarms,
                            remove_false_alarm, suppress_false_alarms)
@@ -146,6 +147,11 @@ def cmd_false_alarm(args) -> int:
     for item in items:
         suffix = f" — {item['reason']}" if item.get("reason") else ""
         print(f"- {item['method']} {item['host']}{item['path']}{suffix}")
+    return 0
+
+
+def cmd_tools(args) -> int:
+    print(render_beginner_tools())
     return 0
 
 
@@ -953,6 +959,8 @@ def main(argv=None) -> int:
     p.add_argument("--file", default=FALSE_ALARM_PATH)
     p.set_defaults(func=cmd_false_alarm)
 
+    p = sub.add_parser("tools", help="Beginner optional tools: httpx and subfinder")
+    p.set_defaults(func=cmd_tools)
     p = sub.add_parser("windows-setup", help="Windows beginner setup")
     p.set_defaults(func=cmd_windows_setup)
     p = sub.add_parser("doctor", help="Check your Onyx setup and explain fixes in plain English")

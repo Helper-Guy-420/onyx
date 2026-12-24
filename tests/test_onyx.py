@@ -808,3 +808,12 @@ class TestWindowsSetup(unittest.TestCase):
         self.assertIn("Python is required", text)
         self.assertIn("Burp Suite Community is recommended", text)
         self.assertIn("optional extras", text)
+
+
+class TestBeginnerTools(unittest.TestCase):
+    def test_beginner_tools_explain_scope(self):
+        from onyx.external_tools import render_beginner_tools
+        text=render_beginner_tools()
+        self.assertIn("httpx", text)
+        self.assertIn("subfinder", text)
+        self.assertIn("not automatically in scope", text)

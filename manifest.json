@@ -1,7 +1,7 @@
 {
-  "version": "1.27.0",
-  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.27.0.zip.b64",
+  "version": "1.28.0",
+  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.28.0.zip.b64",
   "zip_b64": true,
-  "sha256": "301403950e7e7da04cffbc789ece389ec8c5ee874736a471682eb1a6f5e9d902",
-  "notes": "Onyx v1.27.0 - Windows beginner setup helper"
+  "sha256": "9dc9c9dd16ebe8719aca08d79d35f5601db84936f86fdc033753b63d7b780ff8",
+  "notes": "Onyx v1.28.0 - beginner optional tools httpx subfinder"
 }

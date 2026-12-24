@@ -92,7 +92,7 @@ def run_doctor(scope_path: str | None = None, cwd: str | Path = ".") -> list[dic
     else:
         add("False-alarm memory", True, "Empty. That is normal for a new install.")
 
-    for tool in ("nmap", "whatweb", "nuclei"):
+    for tool in ("nmap", "whatweb", "nuclei", "httpx", "subfinder"):
         found = shutil.which(tool)
         add(f"Optional tool: {tool}", True,
             f"{tool} found." if found else
