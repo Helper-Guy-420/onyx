@@ -91,6 +91,12 @@ class DemoHandler(BaseHTTPRequestHandler):
             return self._send_json(
                 200, {"query": query, "results": [], "count": 0})
 
+        if path == "/api/comments":
+            return self._send_json(200, {"results": [{
+                "id": "comment-1", "owner": "demo-a",
+                "body": "KALI-XSS-LESSON &lt;onyx-marker&gt;encoded&lt;/onyx-marker&gt;",
+            }]})
+
         if path == "/admin":
             return self._send_json(403, {"error": "admins only"})
 
@@ -185,3 +191,51 @@ def serve_demo(port: int = 8899, print_fn=print) -> None:
         print_fn("\nDemo stopped.")
     finally:
         server.server_close()
+
+
+def run_demo_lesson2(port: int = 0) -> dict:
+    """Lesson 2: encoded stored marker and blocked admin access."""
+    server = make_demo_server(port)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    base_url = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        comment_status, comment_body = _get(base_url, "/api/comments", "b")
+        admin_status, admin_body = _get(base_url, "/admin", "b")
+        me_status, me_body = _get(base_url, "/api/me", "b")
+    finally:
+        server.shutdown()
+        server.server_close()
+    return {
+        "comment_status": comment_status,
+        "marker_encoded": "&lt;onyx-marker&gt;" in comment_body,
+        "marker_raw": "<onyx-marker>" in comment_body,
+        "admin_status": admin_status,
+        "admin_confidence": assess_confidence(admin_status, admin_body, "probe"),
+        "me_status": me_status,
+        "me_is_b": '"demo-b"' in me_body,
+    }
+
+
+def render_demo_lesson2(result: dict) -> str:
+    return "\n".join([
+        "Onyx beginner demo — Lesson 2: stored markers and admin access",
+        "",
+        f"1. Account B identity check: HTTP {result['me_status']} "
+        + ("(confirmed as demo-b)." if result["me_is_b"] else "(not confirmed)."),
+        f"2. Stored comment marker: HTTP {result['comment_status']}.",
+        "   Marker came back encoded: "
+        + ("yes — the browser treats it as text, not code."
+           if result["marker_encoded"] else "no."),
+        "   Raw marker present: "
+        + ("yes — investigate carefully." if result["marker_raw"]
+           else "no — stored XSS held in this demo."),
+        f"3. Admin page as B: HTTP {result['admin_status']} "
+        f"({result['admin_confidence']['label']} confidence, "
+        f"{result['admin_confidence']['score']}/100).",
+        "",
+        "What you learned: seeing your marker stored is not enough. "
+        "For stored XSS, it must come back in a form the browser executes. "
+        "Encoded output is a false alarm.",
+        "This demo only ran on 127.0.0.1 (your own computer).",
+    ])

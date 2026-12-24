@@ -31,10 +31,18 @@ from .crawler import Crawler
 from .privesc import collect_local_enumeration
 from .report import generate_report
 from .scope import Scope, ScopeError
+from .start import run_start
 from .setup import build_scope, write_scope
-from .demo import render_demo_check, run_demo_check, serve_demo
+from .demo import (render_demo_check, render_demo_lesson2, run_demo_check,
+                   run_demo_lesson2, serve_demo)
 from .evidence import render_evidence_pack
 from .resume import find_resume, fingerprint, save_checkpoint
+from .burp_guide import check_burp_import, render_burp_guide
+from .compare import compare_files, render_comparison
+from .doctor import render_doctor, run_doctor
+from .false_alarms import (DEFAULT_PATH as FALSE_ALARM_PATH,
+                           add_false_alarm, load_false_alarms,
+                           remove_false_alarm, suppress_false_alarms)
 from .tools import run_all_tools
 from .updater import check_and_maybe_update, maybe_auto_update
 
@@ -88,9 +96,65 @@ def cmd_setup(args) -> int:
 
 def cmd_demo(args) -> int:
     if args.check:
-        print(render_demo_check(run_demo_check()))
+        if args.lesson == 2:
+            print(render_demo_lesson2(run_demo_lesson2()))
+        else:
+            print(render_demo_check(run_demo_check()))
         return 0
     serve_demo(port=args.port)
+    return 0
+
+
+def cmd_false_alarm(args) -> int:
+    if args.action in ("add", "remove") and not args.url:
+        print("Onyx refused: --url is required for add/remove.", file=sys.stderr)
+        return 2
+    if args.action == "add":
+        item = add_false_alarm(args.method, args.url, args.reason, args.file)
+        print(f"Remembered false alarm: {item['method']} "
+              f"{item['host']}{item['path']}")
+        return 0
+    if args.action == "remove":
+        removed = remove_false_alarm(args.method, args.url, args.file)
+        print("False alarm removed." if removed else "No matching false alarm found.")
+        return 0
+    items = load_false_alarms(args.file)
+    if not items:
+        print("No false alarms remembered yet.")
+    for item in items:
+        suffix = f" — {item['reason']}" if item.get("reason") else ""
+        print(f"- {item['method']} {item['host']}{item['path']}{suffix}")
+    return 0
+
+
+def cmd_doctor(args) -> int:
+    checks = run_doctor(args.scope)
+    print(render_doctor(checks))
+    return 0 if all(check["ok"] for check in checks) else 1
+
+
+def cmd_burp_guide(args) -> int:
+    scope = _load_scope_or_exit(args.scope)
+    result = check_burp_import(scope, args.a_file, args.b_file)
+    print(render_burp_guide(result))
+    return 0 if result["ready"] else 1
+
+
+def cmd_compare(args) -> int:
+    for path in (args.old, args.new):
+        if not Path(path).is_file():
+            print(f"Onyx refused: report not found: {path}", file=sys.stderr)
+            return 2
+    result = compare_files(args.old, args.new)
+    print(render_comparison(result, args.old, args.new))
+    return 0
+
+
+def cmd_start(args) -> int:
+    try:
+        run_start()
+    except (EOFError, KeyboardInterrupt):
+        print("\nGoodbye.")
     return 0
 
 
@@ -275,6 +339,7 @@ def cmd_ab_swap(args) -> int:
         print("\nInterrupted. Progress was saved.")
         print("Run the same command again with --resume to continue.")
         return 130
+    suppress_false_alarms(results, load_false_alarms(args.false_alarms))
     save_checkpoint(state_path, command="ab-swap", print_id=print_id,
                     completed=len(candidates), total=len(candidates),
                     results=results, complete=True)
@@ -360,6 +425,7 @@ def cmd_probe(args) -> int:
         print("\nInterrupted. Progress was saved.")
         print("Run the same command again with --resume to continue.")
         return 130
+    suppress_false_alarms(results, load_false_alarms(args.false_alarms))
     save_checkpoint(state_path, command="probe", print_id=print_id,
                     completed=len(results), total=len(results),
                     results=results, complete=True)
@@ -534,6 +600,9 @@ def main(argv=None) -> int:
     parser.add_argument("--version", action="version", version=f"Onyx {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
+    p = sub.add_parser("start", help="Beginner start menu: pick what you want to do")
+    p.set_defaults(func=cmd_start)
+
     p = sub.add_parser("setup", help="Guided first-run setup: answer plain questions and Onyx writes your scope file")
     p.add_argument("--scope", default="scope.json",
                    help="Where to write the scope file (default: scope.json)")
@@ -543,10 +612,35 @@ def main(argv=None) -> int:
 
     p = sub.add_parser("demo", help="Safe beginner demo on your own computer (127.0.0.1 only)")
     p.add_argument("--check", action="store_true",
-                   help="Run the guided A/B lesson and exit")
+                   help="Run the guided lesson and exit")
+    p.add_argument("--lesson", type=int, choices=[1, 2], default=1,
+                   help="Lesson 1: A/B access. Lesson 2: stored markers/admin")
     p.add_argument("--port", type=int, default=8899,
                    help="Local demo port (default: 8899)")
     p.set_defaults(func=cmd_demo)
+
+    p = sub.add_parser("false-alarm", help="Remember confirmed harmless candidates so Onyx stops flagging them")
+    p.add_argument("action", choices=["add", "list", "remove"])
+    p.add_argument("--url", help="Candidate URL (required for add/remove)")
+    p.add_argument("--method", default="GET")
+    p.add_argument("--reason", default="", help="Why this is harmless")
+    p.add_argument("--file", default=FALSE_ALARM_PATH)
+    p.set_defaults(func=cmd_false_alarm)
+
+    p = sub.add_parser("doctor", help="Check your Onyx setup and explain fixes in plain English")
+    p.add_argument("--scope", help="Scope file to check (default: scope.json if present)")
+    p.set_defaults(func=cmd_doctor)
+
+    p = sub.add_parser("burp-guide", help="Guided check of account A/B Burp exports before testing")
+    p.add_argument("--scope", required=True)
+    p.add_argument("--a-file", required=True, help="Burp XML/HAR export captured as account A")
+    p.add_argument("--b-file", required=True, help="Burp XML/HAR export captured as account B")
+    p.set_defaults(func=cmd_burp_guide)
+
+    p = sub.add_parser("compare", help="Compare two Onyx reports: new, gone, and still-present candidates")
+    p.add_argument("--old", required=True, help="Older report or evidence pack")
+    p.add_argument("--new", required=True, help="Newer report or evidence pack")
+    p.set_defaults(func=cmd_compare)
 
     p = sub.add_parser("validate-scope", help="Check a scope file (and optionally a target)")
     p.add_argument("--scope", required=True)
@@ -585,6 +679,7 @@ def main(argv=None) -> int:
     p.add_argument("--allow-mutating", action="store_true", help="Also replay POST/PUT/PATCH/DELETE (default: GET/HEAD only)")
     p.add_argument("--yes", action="store_true", help="Skip the send confirmation prompt")
     p.add_argument("--resume", action="store_true", help="Resume the newest interrupted run with the same inputs")
+    p.add_argument("--false-alarms", default=FALSE_ALARM_PATH, help="Local false-alarm memory file")
     p.add_argument("--id-map", action="append", metavar="OLD=NEW",
                    help="Substitute IDs in URL/body (mass-assignment test); repeatable")
     p.set_defaults(func=cmd_ab_swap)
@@ -603,6 +698,7 @@ def main(argv=None) -> int:
     p.add_argument("--history", action="append",
                    help="Burp export to mine for extra endpoints (repeatable)")
     p.add_argument("--resume", action="store_true", help="Resume the newest interrupted probe with the same inputs")
+    p.add_argument("--false-alarms", default=FALSE_ALARM_PATH, help="Local false-alarm memory file")
     p.add_argument("--out", default="onyx-runs")
     p.set_defaults(func=cmd_probe)
 

@@ -629,3 +629,52 @@ class TestResumeAndEvidence(unittest.TestCase):
         self.assertNotIn('xyz789', pack)
         self.assertIn('[REDACTED]', pack)
         self.assertIn('Verification checklist', pack)
+
+
+class TestBeginnerRoadmap(unittest.TestCase):
+    def test_false_alarm_memory_suppresses_id_variants(self):
+        from onyx.false_alarms import (add_false_alarm, load_false_alarms,
+                                       suppress_false_alarms)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'alarms.json'
+            add_false_alarm('GET', 'https://app.example.com/notes/123',
+                            'public demo note', path)
+            results = [{'method': 'GET',
+                        'url': 'https://app.example.com/notes/456',
+                        'verdict': 'CANDIDATE — verify manually'}]
+            suppress_false_alarms(results, load_false_alarms(path))
+            self.assertIn('false alarm', results[0]['verdict'])
+
+    def test_doctor_reports_missing_scope_fix(self):
+        from onyx.doctor import render_doctor, run_doctor
+        with tempfile.TemporaryDirectory() as tmp:
+            checks = run_doctor(cwd=tmp)
+            scope = [c for c in checks if c['name'] == 'Scope file'][0]
+            self.assertFalse(scope['ok'])
+            self.assertIn('onyx setup', render_doctor(checks))
+
+    def test_lesson2_encoded_marker(self):
+        from onyx.demo import render_demo_lesson2, run_demo_lesson2
+        result = run_demo_lesson2()
+        self.assertTrue(result['marker_encoded'])
+        self.assertFalse(result['marker_raw'])
+        self.assertEqual(result['admin_status'], 403)
+        self.assertIn('false alarm', render_demo_lesson2(result))
+
+    def test_report_comparison(self):
+        from onyx.compare import compare_reports
+        old = '- **GET https://app.example.com/notes/1**\n- **GET https://app.example.com/notes/2**'
+        new = '- **GET https://app.example.com/notes/2**\n- **GET https://app.example.com/notes/3**'
+        result = compare_reports(old, new)
+        self.assertEqual(len(result['new']), 1)
+        self.assertEqual(len(result['gone']), 1)
+        self.assertEqual(len(result['still']), 1)
+
+    def test_start_menu_choice(self):
+        from onyx.start import run_start
+        answers = iter(['9', '4'])
+        printed = []
+        command = run_start(input_fn=lambda prompt: next(answers),
+                            print_fn=printed.append)
+        self.assertEqual(command, 'doctor')
+        self.assertIn('Onyx start menu', '\n'.join(printed))
