@@ -1,0 +1,64 @@
+Onyx Source-Available Licence 1.0
+
+Copyright (c) 2026 Aaron Joseph Corrado. All rights reserved.
+
+Onyx is source-available software. It is not open-source software.
+
+## 1. Permission to use
+
+Aaron Joseph Corrado ("the Licensor") grants you a non-exclusive,
+non-transferable licence to download, install, copy for your own
+installation and backup needs, and use Onyx for any lawful purpose,
+including learning, personal use, commercial work, paid security
+testing, and bug-bounty work.
+
+You may use Onyx only on systems and targets you own or are expressly
+authorized to test. This licence does not authorize testing any other
+system or target.
+
+If you use Onyx for an organization, its employees and contractors may
+use your copy only on that organization's behalf and under these terms.
+
+## 2. What you may not do
+
+Unless the Licensor gives you separate written permission, you may not:
+
+- modify, adapt, translate, or add features to Onyx;
+- create a derivative work or another tool based on Onyx;
+- distribute, publish, mirror, host, sell, rent, lease, sublicense, or
+  otherwise share Onyx or its source code with anyone else;
+- publish a fork or a changed version of Onyx;
+- remove or alter copyright, licence, or ownership notices; or
+- claim that you created or own Onyx.
+
+Creating your own scope files, configuration, reports, and other data
+for use with Onyx is not a modification of Onyx.
+
+## 3. Ownership
+
+The Licensor retains all copyright and other ownership rights in Onyx.
+This licence gives you permission to use Onyx; it does not transfer
+ownership to you.
+
+## 4. No warranty
+
+Onyx is provided "as is", without warranty of any kind. The Licensor
+does not guarantee that Onyx will find a vulnerability, that any
+candidate finding is valid, or that Onyx is suitable for any particular
+purpose. You are responsible for verifying findings and for using Onyx
+lawfully and within your authorization.
+
+As far as the law allows, the Licensor will not be liable for damages
+arising from the use of, or inability to use, Onyx.
+
+## 5. Ending this licence
+
+Your permission to use Onyx ends automatically if you break these
+terms. When it ends, you must stop using Onyx and delete your copies,
+except where the law requires otherwise.
+
+## 6. Future versions
+
+The Licensor may offer future versions of Onyx under different terms.
+The terms above continue to apply to the version of Onyx supplied with
+this licence.
