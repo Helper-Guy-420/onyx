@@ -73,6 +73,10 @@ def render_burp_guide(result: dict) -> str:
         lines.append("Ready. Next command:")
         lines.append("  python3 -m onyx ab-swap --scope scope.json "
                      "--file A-history.xml --auth-file B-history.xml")
+        lines.append("What happens next: Onyx shows how many A requests it")
+        lines.append("will replay as B and asks before sending anything.")
+        lines.append("Replace A-history.xml and B-history.xml with your real")
+        lines.append("export filenames if they are different.")
     else:
         lines.append("Not ready yet. Fix the items above, then run this check again.")
         if not result["candidates"]:

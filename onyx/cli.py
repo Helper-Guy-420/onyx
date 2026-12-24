@@ -599,8 +599,16 @@ def cmd_update(args) -> int:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         prog="onyx",
-        description="Onyx — authorized penetration-testing assistant. "
-                    "Scope-gated, checkpointed, fully audit-logged.")
+        description="Onyx — free, beginner-friendly, authorized "
+                    "penetration-testing assistant. Scope-gated, "
+                    "checkpointed, fully audit-logged.",
+        epilog="Beginner path: 1) python3 -m onyx demo --check  "
+               "2) python3 -m onyx demo --check --lesson 2  "
+               "3) python3 -m onyx setup  "
+               "4) python3 -m onyx doctor  "
+               "5) python3 -m onyx start. "
+               "For details on one command, type: "
+               "python3 -m onyx <command> --help")
     parser.add_argument("--version", action="version", version=f"Onyx {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 

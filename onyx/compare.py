@@ -52,7 +52,14 @@ def render_comparison(result: dict, old_name: str, new_name: str) -> str:
     lines += [f"- {item}" for item in result["still"]] or ["- none"]
     lines += [
         "",
-        "Gone can mean fixed, blocked, expired session, or not tested the "
-        "same way. Verify before claiming a fix.",
+        "What this means:",
+        "- New: appeared in the latest run. Verify ownership and access first.",
+        "- Gone: no longer appeared. It may be fixed, blocked, an expired",
+        "  session, or simply not tested the same way.",
+        "- Still present: appeared in both runs. Verify it once cleanly.",
+        "",
+        "Next step: open the newest evidence-pack.md and work through its",
+        "verification checklist. If a candidate is harmless, remember it with:",
+        "  python3 -m onyx false-alarm add --url <candidate-url> --reason \"why it is harmless\"",
     ]
     return "\n".join(lines)
