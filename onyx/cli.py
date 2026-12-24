@@ -42,6 +42,7 @@ from .learn import render_glossary, render_roadmap, render_status
 from .owasp import render_owasp
 from .plan import add_note, build_plan, list_notes, write_plan
 from .report_writer import write_report
+from .growth import render_checklist, render_report_check, render_scout, scout_questions
 from .selftest import run_selftest
 from .surfaces import map_surfaces, render_surfaces
 from .roles import render_role_matrix, run_role_matrix
@@ -429,6 +430,29 @@ def cmd_session(args) -> int:
 def cmd_selftest(args) -> int:
     passed, total = run_selftest()
     return 0 if passed == total else 1
+
+
+def cmd_scout(args) -> int:
+    try:
+        name, facts = scout_questions()
+    except (EOFError, KeyboardInterrupt):
+        print("\nScout cancelled.")
+        return 1
+    print(render_scout(facts, name))
+    return 0
+
+
+def cmd_checklist(args) -> int:
+    print(render_checklist())
+    return 0
+
+
+def cmd_report_check(args) -> int:
+    if not Path(args.file).is_file():
+        print(f"Onyx refused: report file not found: {args.file}", file=sys.stderr)
+        return 2
+    print(render_report_check(args.file))
+    return 0
 
 
 def cmd_run(args) -> int:
@@ -1069,6 +1093,16 @@ def main(argv=None) -> int:
 
     p = sub.add_parser("selftest", help="Local self-test environment: prove Onyx features work")
     p.set_defaults(func=cmd_selftest)
+
+    p = sub.add_parser("scout", help="Score a bug bounty target for Onyx fit")
+    p.set_defaults(func=cmd_scout)
+
+    p = sub.add_parser("checklist", help="Rich A/B/C test-data checklist")
+    p.set_defaults(func=cmd_checklist)
+
+    p = sub.add_parser("report-check", help="Check a report draft before submitting")
+    p.add_argument("file", help="Report markdown/text file")
+    p.set_defaults(func=cmd_report_check)
 
     p = sub.add_parser("aggress", help="Aggression pack: ID-format fuzz + header trust as B")
     p.add_argument("--scope", required=True)

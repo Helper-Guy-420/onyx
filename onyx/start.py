@@ -16,6 +16,8 @@ MENU = [
     ("12", "Role-matrix test help", "roles --help"),
     ("13", "Guided session help", "session --help"),
     ("14", "Run local self-test", "selftest"),
+    ("15", "Score a target", "scout"),
+    ("16", "Rich test-data checklist", "checklist"),
     ("0", "Quit", ""),
 ]
 

@@ -766,3 +766,16 @@ class TestSelftest(unittest.TestCase):
         from onyx.selftest import run_selftest
         passed, total = run_selftest(print_fn=lambda *args: None)
         self.assertEqual(passed, total)
+
+
+class TestGrowthPack(unittest.TestCase):
+    def test_scout_checklist_report_check(self):
+        from onyx.growth import check_report, render_checklist, render_scout
+        self.assertIn('Strong Onyx fit', render_scout({
+            'free_signup': True, 'no_card': True, 'roles': True,
+            'sharing': True, 'api': True, 'automation_allowed': True,
+            'low_crowding': True, 'fresh_feature': True,
+            'low_reward': 250}, 'Example'))
+        self.assertIn('KALI-A-SECRET-1', render_checklist())
+        score, lines = check_report('# Bug\nAffected asset https://app.example.com\nSteps to reproduce\nImpact\nEvidence HTTP 200\nRecommended fix\nAccount A owner, account B outsider')
+        self.assertGreaterEqual(score, 85)
