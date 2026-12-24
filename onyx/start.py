@@ -9,6 +9,9 @@ MENU = [
     ("5", "Check my Burp A/B exports", "burp-guide --scope scope.json --a-file A-history.xml --b-file B-history.xml"),
     ("6", "Compare two reports", "compare --old old-report.md --new new-report.md"),
     ("7", "Show all Onyx commands", "--help"),
+    ("8", "Open the beginner glossary", "glossary"),
+    ("9", "See the OWASP coverage map", "owasp"),
+    ("10", "See the free practice roadmap", "roadmap"),
     ("0", "Quit", ""),
 ]
 

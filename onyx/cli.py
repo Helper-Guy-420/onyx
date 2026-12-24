@@ -33,9 +33,15 @@ from .report import generate_report
 from .scope import Scope, ScopeError
 from .start import run_start
 from .setup import build_scope, write_scope
-from .demo import (render_demo_check, render_demo_lesson2, run_demo_check,
-                   run_demo_lesson2, serve_demo)
+from .demo import (render_demo_check, render_demo_lesson2,
+                   render_demo_lesson3, render_demo_lesson4, run_demo_check,
+                   run_demo_lesson2, run_demo_lesson3, run_demo_lesson4,
+                   serve_demo)
 from .evidence import render_evidence_pack
+from .learn import render_glossary, render_roadmap, render_status
+from .owasp import render_owasp
+from .plan import add_note, build_plan, list_notes, write_plan
+from .report_writer import write_report
 from .resume import find_resume, fingerprint, save_checkpoint
 from .burp_guide import check_burp_import, render_burp_guide
 from .compare import compare_files, render_comparison
@@ -102,6 +108,10 @@ def cmd_demo(args) -> int:
     if args.check:
         if args.lesson == 2:
             print(render_demo_lesson2(run_demo_lesson2()))
+        elif args.lesson == 3:
+            print(render_demo_lesson3(run_demo_lesson3()))
+        elif args.lesson == 4:
+            print(render_demo_lesson4(run_demo_lesson4()))
         else:
             print(render_demo_check(run_demo_check()))
         return 0
@@ -159,6 +169,66 @@ def cmd_start(args) -> int:
         run_start()
     except (EOFError, KeyboardInterrupt):
         print("\nGoodbye.")
+    return 0
+
+
+def cmd_glossary(args) -> int:
+    print(render_glossary(args.term))
+    return 0
+
+
+def cmd_status(args) -> int:
+    print(render_status(args.code))
+    return 0
+
+
+def cmd_roadmap(args) -> int:
+    print(render_roadmap())
+    return 0
+
+
+def cmd_owasp(args) -> int:
+    print(render_owasp())
+    return 0
+
+
+def cmd_plan(args) -> int:
+    try:
+        text = build_plan()
+    except (EOFError, KeyboardInterrupt):
+        print("\nPlan cancelled. Nothing was written.")
+        return 1
+    path = write_plan(args.out, text)
+    print(f"Testing plan written: {path}")
+    print("Your plan is saved. Nothing has been tested yet.")
+    print("Next, run Doctor to check Onyx itself is ready:")
+    print("  python3 -m onyx doctor")
+    print("Doctor will then tell you whether to run the demo, set up a")
+    print("scope file, or check Burp A/B exports.")
+    return 0
+
+
+def cmd_note(args) -> int:
+    if args.action == "add":
+        if not args.text:
+            print("Onyx refused: note text is required.", file=sys.stderr)
+            return 2
+        path = add_note(args.text, args.file)
+        print(f"Note saved: {path}")
+        return 0
+    print(list_notes(args.file))
+    return 0
+
+
+def cmd_report(args) -> int:
+    if not Path(args.evidence).is_file():
+        print(f"Onyx refused: evidence pack not found: {args.evidence}",
+              file=sys.stderr)
+        return 2
+    path = write_report(args.evidence, args.out, args.title,
+                        args.impact, args.fix)
+    print(f"Report draft written: {path}")
+    print("Next: read it, reproduce cleanly, and remove secrets before submitting.")
     return 0
 
 
@@ -625,8 +695,8 @@ def main(argv=None) -> int:
     p = sub.add_parser("demo", help="Safe beginner demo on your own computer (127.0.0.1 only)")
     p.add_argument("--check", action="store_true",
                    help="Run the guided lesson and exit")
-    p.add_argument("--lesson", type=int, choices=[1, 2], default=1,
-                   help="Lesson 1: A/B access. Lesson 2: stored markers/admin")
+    p.add_argument("--lesson", type=int, choices=[1, 2, 3, 4], default=1,
+                   help="1 A/B access, 2 stored markers/admin, 3 HTTP basics, 4 auth vs authorization")
     p.add_argument("--port", type=int, default=8899,
                    help="Local demo port (default: 8899)")
     p.set_defaults(func=cmd_demo)
@@ -653,6 +723,38 @@ def main(argv=None) -> int:
     p.add_argument("--old", required=True, help="Older report or evidence pack")
     p.add_argument("--new", required=True, help="Newer report or evidence pack")
     p.set_defaults(func=cmd_compare)
+
+    p = sub.add_parser("glossary", help="Plain-English security glossary for beginners")
+    p.add_argument("term", nargs="?", help="Optional term, for example: idor")
+    p.set_defaults(func=cmd_glossary)
+
+    p = sub.add_parser("status", help="Explain HTTP status codes in plain English")
+    p.add_argument("code", nargs="?", type=int, help="Optional code, for example: 403")
+    p.set_defaults(func=cmd_status)
+
+    p = sub.add_parser("roadmap", help="Free beginner practice roadmap")
+    p.set_defaults(func=cmd_roadmap)
+
+    p = sub.add_parser("owasp", help="OWASP coverage map: what Onyx checks and what remains manual")
+    p.set_defaults(func=cmd_owasp)
+
+    p = sub.add_parser("plan", help="Build a beginner testing plan before sending requests")
+    p.add_argument("--out", default="onyx-plan.md")
+    p.set_defaults(func=cmd_plan)
+
+    p = sub.add_parser("note", help="Beginner notes journal")
+    p.add_argument("action", choices=["add", "list"])
+    p.add_argument("text", nargs="?", help="Note text for add")
+    p.add_argument("--file", default="onyx-notes.md")
+    p.set_defaults(func=cmd_note)
+
+    p = sub.add_parser("report", help="Turn an evidence pack into a report draft")
+    p.add_argument("--evidence", required=True, help="Evidence pack markdown file")
+    p.add_argument("--out", default="onyx-report.md")
+    p.add_argument("--title", default="")
+    p.add_argument("--impact", default="")
+    p.add_argument("--fix", default="")
+    p.set_defaults(func=cmd_report)
 
     p = sub.add_parser("validate-scope", help="Check a scope file (and optionally a target)")
     p.add_argument("--scope", required=True)

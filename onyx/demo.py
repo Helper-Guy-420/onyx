@@ -245,3 +245,92 @@ def render_demo_lesson2(result: dict) -> str:
         "Next, check your setup. Type:",
         "  python3 -m onyx doctor",
     ])
+
+
+def run_demo_lesson3(port: int = 0) -> dict:
+    server = make_demo_server(port)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    base_url = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        me_status, me_body = _get(base_url, "/api/me", "a")
+        missing_status, _missing = _get(base_url, "/api/notes/999", "a")
+        admin_status, _admin = _get(base_url, "/admin", "b")
+    finally:
+        server.shutdown()
+        server.server_close()
+    return {"me_status": me_status, "me_body": me_body,
+            "missing_status": missing_status, "admin_status": admin_status}
+
+
+def render_demo_lesson3(result: dict) -> str:
+    return "\n".join([
+        "Onyx beginner demo — Lesson 3: HTTP basics",
+        "",
+        "A request is what your browser or Onyx sends. Example:",
+        "  GET /api/me HTTP/1.1",
+        "  Cookie: session=demo-a",
+        "",
+        "- GET means: read something.",
+        "- /api/me is the path: which thing you asked for.",
+        "- Cookie is a header: extra information, here proving the session.",
+        "",
+        f"Response 1: HTTP {result['me_status']} with JSON data.",
+        f"  {result['me_body'][:160]}",
+        "  200 means success. JSON is structured data with named fields.",
+        f"Response 2: HTTP {result['missing_status']} for a missing note.",
+        "  404 means not found, or hidden from this account.",
+        f"Response 3: HTTP {result['admin_status']} for admin as B.",
+        "  403 means forbidden: the server refused access.",
+        "",
+        "What you learned: read the method, path, headers, status code,",
+        "and body together. One status code alone rarely proves a bug.",
+        "This demo only ran on 127.0.0.1 (your own computer).",
+        "",
+        "For Lesson 4, type:",
+        "  python3 -m onyx demo --check --lesson 4",
+    ])
+
+
+def run_demo_lesson4(port: int = 0) -> dict:
+    server = make_demo_server(port)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    base_url = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        a_status, a_body = _get(base_url, "/api/me", "a")
+        b_status, b_body = _get(base_url, "/api/me", "b")
+        admin_status, _admin = _get(base_url, "/admin", "b")
+        note_status, note_body = _get(base_url, "/api/notes/1", "b")
+    finally:
+        server.shutdown()
+        server.server_close()
+    return {"a_status": a_status, "a_is_a": '"demo-a"' in a_body,
+            "b_status": b_status, "b_is_b": '"demo-b"' in b_body,
+            "admin_status": admin_status, "note_status": note_status,
+            "note_leaked": "DEMO-A-SECRET" in note_body}
+
+
+def render_demo_lesson4(result: dict) -> str:
+    return "\n".join([
+        "Onyx beginner demo — Lesson 4: authentication vs authorization",
+        "",
+        "Authentication asks: who are you?",
+        f"- Account A session: HTTP {result['a_status']}, "
+        + ("confirmed as demo-a." if result["a_is_a"] else "not confirmed."),
+        f"- Account B session: HTTP {result['b_status']}, "
+        + ("confirmed as demo-b." if result["b_is_b"] else "not confirmed."),
+        "",
+        "Authorization asks: what are you allowed to do?",
+        f"- B asked for admin: HTTP {result['admin_status']} (refused).",
+        f"- B asked for A's note: HTTP {result['note_status']}, "
+        + ("A's secret returned. Authorization failed in this demo."
+           if result["note_leaked"] else "A's secret was not returned."),
+        "",
+        "What you learned: being logged in is not enough. The server must",
+        "check every object and function against the signed-in account.",
+        "This demo only ran on 127.0.0.1 (your own computer).",
+        "",
+        "Next, see the practice roadmap. Type:",
+        "  python3 -m onyx roadmap",
+    ])

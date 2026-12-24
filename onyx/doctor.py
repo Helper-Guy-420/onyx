@@ -110,7 +110,19 @@ def render_doctor(checks: list[dict]) -> str:
     else:
         lines += ["",
                   "Everything looks ready.",
+                  "That means Onyx can run. It does not mean you should test",
+                  "anything yet. Choose based on where you are:",
                   "",
-                  "Next, open the start menu. Type:",
+                  "If you are still learning, run the safe demo:",
+                  "  python3 -m onyx demo --check",
+                  "",
+                  "If you have a real authorized target but no scope file yet:",
+                  "  python3 -m onyx setup",
+                  "",
+                  "If you already made a testing plan and scope file, check",
+                  "your Burp A/B exports before sending test requests:",
+                  "  python3 -m onyx burp-guide --scope scope.json --a-file A-history.xml --b-file B-history.xml",
+                  "",
+                  "If you are not sure, open the start menu:",
                   "  python3 -m onyx start"]
     return "\n".join(lines)

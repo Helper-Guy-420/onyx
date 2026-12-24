@@ -672,9 +672,47 @@ class TestBeginnerRoadmap(unittest.TestCase):
 
     def test_start_menu_choice(self):
         from onyx.start import run_start
-        answers = iter(['9', '4'])
+        answers = iter(['99', '4'])
         printed = []
         command = run_start(input_fn=lambda prompt: next(answers),
                             print_fn=printed.append)
         self.assertEqual(command, 'doctor')
         self.assertIn('Onyx start menu', '\n'.join(printed))
+
+
+class TestLearningPackAndOwasp(unittest.TestCase):
+    def test_glossary_status_roadmap(self):
+        from onyx.learn import render_glossary, render_roadmap, render_status
+        self.assertIn('another user', render_glossary('idor'))
+        self.assertIn('Forbidden', render_status(403))
+        self.assertIn('PortSwigger', render_roadmap())
+
+    def test_lessons_3_and_4(self):
+        from onyx.demo import (render_demo_lesson3, render_demo_lesson4,
+                               run_demo_lesson3, run_demo_lesson4)
+        self.assertIn('HTTP basics', render_demo_lesson3(run_demo_lesson3()))
+        self.assertIn('who are you', render_demo_lesson4(run_demo_lesson4()))
+
+    def test_plan_and_notes(self):
+        from onyx.plan import add_note, build_plan, list_notes
+        answers = iter(['Example', 'app.example.com', 'admin.example.com',
+                        'A and B', 'B gets A note', 'real data', 'lab', 'today'])
+        plan = build_plan(input_fn=lambda prompt: next(answers),
+                          print_fn=lambda *args: None)
+        self.assertIn('app.example.com', plan)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'notes.md'
+            add_note('tested demo', path)
+            self.assertIn('tested demo', list_notes(path))
+
+    def test_report_writer_redacts(self):
+        from onyx.report_writer import build_report
+        report = build_report(
+            '## Candidate 1: GET https://app.example.com/notes/1\nCookie: session=abc123')
+        self.assertNotIn('abc123', report)
+        self.assertIn('Steps to reproduce', report)
+
+    def test_owasp_map_and_label(self):
+        from onyx.owasp import owasp_label, render_owasp
+        self.assertIn('A01 Broken Access Control', render_owasp())
+        self.assertEqual(owasp_label('IDOR account B'), 'A01 Broken Access Control')
