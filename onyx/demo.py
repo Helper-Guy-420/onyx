@@ -175,6 +175,9 @@ def render_demo_check(result: dict) -> str:
         "What you learned: a real candidate needs actual data, the wrong "
         "account receiving it, and manual confirmation of who owns it.",
         "This demo only ran on 127.0.0.1 (your own computer).",
+        "",
+        "For Lesson 2, type:",
+        "  python3 -m onyx demo --check --lesson 2",
     ])
 
 
@@ -238,4 +241,7 @@ def render_demo_lesson2(result: dict) -> str:
         "For stored XSS, it must come back in a form the browser executes. "
         "Encoded output is a false alarm.",
         "This demo only ran on 127.0.0.1 (your own computer).",
+        "",
+        "Next, check your setup. Type:",
+        "  python3 -m onyx doctor",
     ])
