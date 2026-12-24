@@ -748,3 +748,14 @@ class TestRoleMatrix(unittest.TestCase):
         report = render_role_matrix(roles, 'Example')
         self.assertIn('Member can access it', report)
         self.assertIn('Verify these first', report)
+
+
+class TestSurfaces(unittest.TestCase):
+    def test_surface_mapper(self):
+        from onyx.surfaces import map_surfaces, render_surfaces
+        items=[{'method':'GET','url':'https://app.example.com/admin/members'},
+               {'method':'GET','url':'https://app.example.com/export/invoices'}]
+        found=map_surfaces(items)
+        self.assertIn('Admin / settings', found)
+        self.assertIn('Export / download', found)
+        self.assertIn('sent no requests', render_surfaces(found, 'Example'))

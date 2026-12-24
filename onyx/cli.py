@@ -42,6 +42,7 @@ from .learn import render_glossary, render_roadmap, render_status
 from .owasp import render_owasp
 from .plan import add_note, build_plan, list_notes, write_plan
 from .report_writer import write_report
+from .surfaces import map_surfaces, render_surfaces
 from .roles import render_role_matrix, run_role_matrix
 from .crypto import (check_cookie, decode_jwt, decode_text, encode_text,
                      hash_text, identify_hash, lesson as crypto_lesson)
@@ -308,6 +309,119 @@ def cmd_roles(args) -> int:
     print(f"Role matrix complete: {flagged} candidate result(s) across roles.")
     print(f"Report: {report}")
     print("Next: open the report and verify the first candidate manually.")
+    return 0
+
+
+def cmd_surfaces(args) -> int:
+    scope = _load_scope_or_exit(args.scope)
+    history = Path(args.file)
+    if not history.is_file():
+        print(f"Onyx refused: history file not found: {history}", file=sys.stderr)
+        return 2
+    found = map_surfaces(load_history(history), scope)
+    print(render_surfaces(found, scope.program))
+    return 0
+
+
+def cmd_session(args) -> int:
+    scope = _load_scope_or_exit(args.scope)
+    a_path = Path(args.a_file)
+    if not a_path.is_file():
+        print(f"Onyx refused: A history file not found: {a_path}", file=sys.stderr)
+        return 2
+    items = load_history(a_path)
+    cookies = {}
+    for label, value in (("outsider", args.b_file), ("member", args.member_file)):
+        if not value:
+            continue
+        path = Path(value)
+        if not path.is_file():
+            print(f"Onyx refused: {label} history file not found: {path}", file=sys.stderr)
+            return 2
+        cookie, _item = extract_b_auth(load_history(path), scope)
+        if not cookie:
+            print(f"Onyx refused: no authenticated {label} request found. "
+                  "Browse logged in as that role and export again.", file=sys.stderr)
+            return 2
+        cookies[label] = cookie
+    if "outsider" not in cookies:
+        print("Onyx refused: session needs --b-file for the outsider account.",
+              file=sys.stderr)
+        return 2
+    from collections import Counter
+    from urllib.parse import urlparse
+    hosts = Counter(urlparse(it["url"]).hostname for it in items
+                    if it.get("url") and scope.check(it["url"])[0])
+    if not hosts:
+        print("Onyx refused: no in-scope URLs in A history.", file=sys.stderr)
+        return 2
+    base = args.base or f"https://{hosts.most_common(1)[0][0]}"
+    if not scope.check(base)[0]:
+        print(f"Onyx refused: {base} is not in scope.", file=sys.stderr)
+        return 2
+    surfaces = map_surfaces(items, scope)
+    candidates = select_candidates(items, scope, False, args.max, "")
+    print("Onyx guided session")
+    print(f"Program: {scope.program}")
+    print(f"Base: {base}")
+    print(f"Workflow surfaces found: {sum(len(v) for v in surfaces.values())}")
+    print(f"A object requests for role testing: {len(candidates)}")
+    print("Steps: surface map, role matrix, endpoint probe, checks, summary.")
+    print(f"Requests are spaced one every {max(0.5, args.delay):.1f}s.")
+    if not args.yes:
+        answer = input("Send these requests now? [y/N] ").strip().lower()
+        if answer not in ("y", "yes"):
+            print("Aborted. Nothing was sent.")
+            return 0
+    run_dir = _run_dir(args.out)
+    (run_dir / "surface-map.md").write_text(
+        render_surfaces(surfaces, scope.program), encoding="utf-8")
+    print("Step 1 of 4: role-matrix testing...")
+    roles = run_role_matrix(items, scope, cookies.get("outsider", ""),
+                            cookies.get("member", ""), delay=args.delay,
+                            max_requests=args.max)
+    (run_dir / "role-matrix.md").write_text(
+        render_role_matrix(roles, scope.program), encoding="utf-8")
+    print("Step 2 of 4: endpoint probe as outsider...")
+    probe_results = run_probe(base, cookies["outsider"], scope,
+                              getattr(scope, "extra_headers", None),
+                              delay=args.delay,
+                              extra_paths=discovered_paths(items))
+    (run_dir / "probe-report.md").write_text(
+        render_probe(probe_results, scope.program, base), encoding="utf-8")
+    print("Step 3 of 4: CORS / redirect / reflected / GraphQL / injection checks...")
+    checks = run_checks(items, scope, cookies["outsider"], delay=args.delay)
+    (run_dir / "checks-report.md").write_text(
+        render_checks(checks, scope.program), encoding="utf-8")
+    role_flagged = [(role, r) for role, results in roles.items()
+                    for r in results if r["verdict"].startswith("CANDIDATE")]
+    probe_flagged = [r for r in probe_results
+                     if r["verdict"].startswith("CANDIDATE")]
+    lines = [f"# Onyx session summary — {scope.program}", "",
+             f"Base: {base}", "",
+             f"- Workflow surfaces: {sum(len(v) for v in surfaces.values())}",
+             f"- Role-matrix candidates: {len(role_flagged)}",
+             f"- Probe candidates: {len(probe_flagged)}",
+             f"- Check findings: {len(checks['findings'])}",
+             "", "## Verify first", ""]
+    for role, result in role_flagged[:20]:
+        lines.append(f"- Role {role}: {result['method']} {result['url']}")
+    for result in probe_flagged[:20]:
+        lines.append(f"- Probe: GET {result['url']}")
+    for finding in checks["findings"][:20]:
+        lines.append(f"- Check {finding['check']}: {finding['url']}")
+    if not role_flagged and not probe_flagged and not checks["findings"]:
+        lines.append("- Nothing flagged. Tested roles and checks held.")
+    lines += ["", "Files in this folder: surface-map.md, role-matrix.md,",
+              "probe-report.md, checks-report.md, session-summary.md.",
+              "", "Next step: verify the first candidate manually. Confirm",
+              "ownership, expected access, and repeat once cleanly before reporting."]
+    summary = run_dir / "session-summary.md"
+    summary.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print("Step 4 of 4: summary written.")
+    print(f"Session folder: {run_dir}")
+    print(f"Summary: {summary}")
+    print("Next: open session-summary.md and verify the first candidate.")
     return 0
 
 
@@ -929,6 +1043,23 @@ def main(argv=None) -> int:
     p.add_argument("--out", default="onyx-runs")
     p.add_argument("--yes", action="store_true", help="Skip send confirmation")
     p.set_defaults(func=cmd_roles)
+
+    p = sub.add_parser("surfaces", help="Map risky workflow surfaces in Burp history (sends nothing)")
+    p.add_argument("--scope", required=True)
+    p.add_argument("--file", required=True, help="Burp export captured as A owner")
+    p.set_defaults(func=cmd_surfaces)
+
+    p = sub.add_parser("session", help="One guided session: surfaces, roles, probe, checks, summary")
+    p.add_argument("--scope", required=True)
+    p.add_argument("--a-file", required=True, help="Burp export captured as A owner")
+    p.add_argument("--b-file", required=True, help="Burp export captured as B outsider")
+    p.add_argument("--member-file", help="Burp export captured as C low-privilege member")
+    p.add_argument("--base", help="Base URL to probe; defaults to main A host")
+    p.add_argument("--delay", type=float, default=1.0)
+    p.add_argument("--max", type=int, default=100)
+    p.add_argument("--out", default="onyx-runs")
+    p.add_argument("--yes", action="store_true", help="Skip send confirmation")
+    p.set_defaults(func=cmd_session)
 
     p = sub.add_parser("aggress", help="Aggression pack: ID-format fuzz + header trust as B")
     p.add_argument("--scope", required=True)
