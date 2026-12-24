@@ -570,3 +570,16 @@ class TestGuidedSetup(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_scope(input_fn=lambda prompt: next(answers),
                         print_fn=lambda *args: None)
+
+
+class TestBeginnerDemo(unittest.TestCase):
+    def test_guided_demo_finds_intentional_ab_bug(self):
+        from onyx.demo import render_demo_check, run_demo_check
+        result = run_demo_check()
+        self.assertEqual(result['a_status'], 200)
+        self.assertEqual(result['b_status'], 200)
+        self.assertTrue(result['found_demo_secret'])
+        self.assertEqual(result['candidate']['label'], 'High')
+        self.assertEqual(result['empty']['label'], 'Low')
+        self.assertEqual(result['blocked']['label'], 'Low')
+        self.assertIn('127.0.0.1', render_demo_check(result))

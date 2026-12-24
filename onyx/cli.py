@@ -32,6 +32,7 @@ from .privesc import collect_local_enumeration
 from .report import generate_report
 from .scope import Scope, ScopeError
 from .setup import build_scope, write_scope
+from .demo import render_demo_check, run_demo_check, serve_demo
 from .tools import run_all_tools
 from .updater import check_and_maybe_update, maybe_auto_update
 
@@ -80,6 +81,14 @@ def cmd_setup(args) -> int:
     print("Next, check a target with:")
     print(f"  python3 -m onyx validate-scope --scope {path} "
           f"--target https://{scope.authorized_targets[0].replace('*.', 'app.')}")
+    return 0
+
+
+def cmd_demo(args) -> int:
+    if args.check:
+        print(render_demo_check(run_demo_check()))
+        return 0
+    serve_demo(port=args.port)
     return 0
 
 
@@ -460,6 +469,13 @@ def main(argv=None) -> int:
     p.add_argument("--force", action="store_true",
                    help="Replace the scope file if it already exists")
     p.set_defaults(func=cmd_setup)
+
+    p = sub.add_parser("demo", help="Safe beginner demo on your own computer (127.0.0.1 only)")
+    p.add_argument("--check", action="store_true",
+                   help="Run the guided A/B lesson and exit")
+    p.add_argument("--port", type=int, default=8899,
+                   help="Local demo port (default: 8899)")
+    p.set_defaults(func=cmd_demo)
 
     p = sub.add_parser("validate-scope", help="Check a scope file (and optionally a target)")
     p.add_argument("--scope", required=True)
