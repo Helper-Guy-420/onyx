@@ -42,6 +42,7 @@ from .learn import render_glossary, render_roadmap, render_status
 from .owasp import render_owasp
 from .plan import add_note, build_plan, list_notes, write_plan
 from .report_writer import write_report
+from .roles import render_role_matrix, run_role_matrix
 from .crypto import (check_cookie, decode_jwt, decode_text, encode_text,
                      hash_text, identify_hash, lesson as crypto_lesson)
 from .resume import find_resume, fingerprint, save_checkpoint
@@ -249,6 +250,64 @@ def cmd_report(args) -> int:
                         args.impact, args.fix)
     print(f"Report draft written: {path}")
     print("Next: read it, reproduce cleanly, and remove secrets before submitting.")
+    return 0
+
+
+def cmd_roles(args) -> int:
+    scope = _load_scope_or_exit(args.scope)
+    history = Path(args.file)
+    if not history.is_file():
+        print(f"Onyx refused: A history file not found: {history}", file=sys.stderr)
+        return 2
+    items = load_history(history)
+    cookies = {}
+    for label, path_value in (("outsider", args.outsider_file),
+                              ("member", args.member_file)):
+        if not path_value:
+            continue
+        path = Path(path_value)
+        if not path.is_file():
+            print(f"Onyx refused: {label} history file not found: {path}",
+                  file=sys.stderr)
+            return 2
+        cookie, _item = extract_b_auth(load_history(path), scope)
+        if not cookie:
+            print(f"Onyx refused: no in-scope authenticated request found "
+                  f"in the {label} export. Browse logged in as that role, "
+                  "then export again.", file=sys.stderr)
+            return 2
+        cookies[label] = cookie
+        print(f"{label.title()} auth pulled from export.")
+    candidates = select_candidates(items, scope, False, args.max, "")
+    print("Role-matrix test")
+    print("A is the owner. Outsider and logged-out should see no private A data.")
+    print("Member may see shared data, but not owner/admin-only data.")
+    print(f"{len(candidates)} A object request(s) will be replayed for each "
+          f"tested role against {scope.program}, one every "
+          f"{max(0.5, args.delay):.1f}s (GET/HEAD only).")
+    if not candidates:
+        print("Nothing to replay. Browse more logged-in, ID-carrying pages "
+              "as account A and re-export.")
+        return 0
+    if not args.yes:
+        answer = input("Send these requests now? [y/N] ").strip().lower()
+        if answer not in ("y", "yes"):
+            print("Aborted. Nothing was sent.")
+            return 0
+    roles = run_role_matrix(
+        items, scope,
+        outsider_cookie=cookies.get("outsider", ""),
+        member_cookie=cookies.get("member", ""),
+        delay=args.delay, max_requests=args.max)
+    run_dir = _run_dir(args.out)
+    report = run_dir / "role-matrix.md"
+    report.write_text(render_role_matrix(roles, scope.program),
+                      encoding="utf-8")
+    flagged = sum(1 for results in roles.values() for r in results
+                  if r["verdict"].startswith("CANDIDATE"))
+    print(f"Role matrix complete: {flagged} candidate result(s) across roles.")
+    print(f"Report: {report}")
+    print("Next: open the report and verify the first candidate manually.")
     return 0
 
 
@@ -859,6 +918,17 @@ def main(argv=None) -> int:
     p.add_argument("--handle", required=True)
     p.add_argument("--out", default="onyx-runs")
     p.set_defaults(func=cmd_brief)
+
+    p = sub.add_parser("roles", help="Role-matrix test: A requests as outsider/member/logged-out")
+    p.add_argument("--scope", required=True)
+    p.add_argument("--file", required=True, help="Burp export captured as A owner")
+    p.add_argument("--outsider-file", help="Burp export captured as B outsider")
+    p.add_argument("--member-file", help="Burp export captured as C low-privilege member")
+    p.add_argument("--delay", type=float, default=1.0)
+    p.add_argument("--max", type=int, default=100)
+    p.add_argument("--out", default="onyx-runs")
+    p.add_argument("--yes", action="store_true", help="Skip send confirmation")
+    p.set_defaults(func=cmd_roles)
 
     p = sub.add_parser("aggress", help="Aggression pack: ID-format fuzz + header trust as B")
     p.add_argument("--scope", required=True)

@@ -735,3 +735,16 @@ class TestFilesComFalsePositive(unittest.TestCase):
         from onyx.verdict import classify_response
         body='{"success":0,"error":{"message":"API key is required","code":250},"results":null}'
         self.assertEqual(classify_response(200, body)[0], 'empty')
+
+
+class TestRoleMatrix(unittest.TestCase):
+    def test_role_matrix_report(self):
+        from onyx.roles import render_role_matrix
+        roles = {
+            'outsider': [{'method':'GET','url':'https://app.example.com/notes/1','swap_status':403,'verdict':'blocked'}],
+            'member': [{'method':'GET','url':'https://app.example.com/notes/1','swap_status':200,'verdict':'CANDIDATE — verify manually'}],
+            'logged_out': [{'method':'GET','url':'https://app.example.com/notes/1','swap_status':401,'verdict':'blocked'}],
+        }
+        report = render_role_matrix(roles, 'Example')
+        self.assertIn('Member can access it', report)
+        self.assertIn('Verify these first', report)

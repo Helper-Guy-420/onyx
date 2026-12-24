@@ -13,6 +13,7 @@ MENU = [
     ("9", "See the OWASP coverage map", "owasp"),
     ("10", "See the free practice roadmap", "roadmap"),
     ("11", "Learn cryptography basics", "crypto lesson"),
+    ("12", "Role-matrix test help", "roles --help"),
     ("0", "Quit", ""),
 ]
 
