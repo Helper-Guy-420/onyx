@@ -759,3 +759,10 @@ class TestSurfaces(unittest.TestCase):
         self.assertIn('Admin / settings', found)
         self.assertIn('Export / download', found)
         self.assertIn('sent no requests', render_surfaces(found, 'Example'))
+
+
+class TestSelftest(unittest.TestCase):
+    def test_selftest_passes(self):
+        from onyx.selftest import run_selftest
+        passed, total = run_selftest(print_fn=lambda *args: None)
+        self.assertEqual(passed, total)

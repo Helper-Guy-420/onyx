@@ -42,6 +42,7 @@ from .learn import render_glossary, render_roadmap, render_status
 from .owasp import render_owasp
 from .plan import add_note, build_plan, list_notes, write_plan
 from .report_writer import write_report
+from .selftest import run_selftest
 from .surfaces import map_surfaces, render_surfaces
 from .roles import render_role_matrix, run_role_matrix
 from .crypto import (check_cookie, decode_jwt, decode_text, encode_text,
@@ -423,6 +424,11 @@ def cmd_session(args) -> int:
     print(f"Summary: {summary}")
     print("Next: open session-summary.md and verify the first candidate.")
     return 0
+
+
+def cmd_selftest(args) -> int:
+    passed, total = run_selftest()
+    return 0 if passed == total else 1
 
 
 def cmd_run(args) -> int:
@@ -1060,6 +1066,9 @@ def main(argv=None) -> int:
     p.add_argument("--out", default="onyx-runs")
     p.add_argument("--yes", action="store_true", help="Skip send confirmation")
     p.set_defaults(func=cmd_session)
+
+    p = sub.add_parser("selftest", help="Local self-test environment: prove Onyx features work")
+    p.set_defaults(func=cmd_selftest)
 
     p = sub.add_parser("aggress", help="Aggression pack: ID-format fuzz + header trust as B")
     p.add_argument("--scope", required=True)

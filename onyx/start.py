@@ -15,6 +15,7 @@ MENU = [
     ("11", "Learn cryptography basics", "crypto lesson"),
     ("12", "Role-matrix test help", "roles --help"),
     ("13", "Guided session help", "session --help"),
+    ("14", "Run local self-test", "selftest"),
     ("0", "Quit", ""),
 ]
 
