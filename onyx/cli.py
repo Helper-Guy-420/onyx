@@ -22,6 +22,7 @@ from .abswap import (extract_b_auth, render_swap_report, replay,
 from .checks import render_checks, run_checks
 from .intel import fetch_hacktivity, render_intel
 from .brief import build_brief, render_brief
+from .aggress import render_aggress, run_aggress
 from .snapshot import diff_snapshots, render_diff, take_snapshot
 from .probe import discovered_paths, render_probe, run_probe
 from .recon import render_recon, run_recon
@@ -321,6 +322,26 @@ def cmd_brief(args) -> int:
     return 0
 
 
+def cmd_aggress(args) -> int:
+    scope = _load_scope_or_exit(args.scope)
+    if not scope.check(args.base)[0]:
+        print(f"Onyx refused: {args.base} is not in scope.", file=sys.stderr)
+        return 2
+    auth, _item = extract_b_auth(load_history(Path(args.auth_file)), scope)
+    headers = {}
+    for line in (auth or "").splitlines():
+        if ":" in line:
+            k, v = line.split(":", 1); headers[k.strip()] = v.strip()
+    paths = args.path or ["/me"]
+    result = run_aggress(args.base, paths, headers, scope, delay=args.delay)
+    run_dir = _run_dir(args.out)
+    report = run_dir / "aggress-report.md"
+    report.write_text(render_aggress(result, scope.program), encoding="utf-8")
+    print(f"{result['requests']} request(s): {len(result['findings'])} candidate(s).")
+    print(f"Report: {report}")
+    return 0
+
+
 def cmd_snapshot(args) -> int:
     scope = _load_scope_or_exit(args.scope)
     items = load_history(Path(args.file))
@@ -487,6 +508,15 @@ def main(argv=None) -> int:
     p.add_argument("--handle", required=True)
     p.add_argument("--out", default="onyx-runs")
     p.set_defaults(func=cmd_brief)
+
+    p = sub.add_parser("aggress", help="Aggression pack: ID-format fuzz + header trust as B")
+    p.add_argument("--scope", required=True)
+    p.add_argument("--base", required=True)
+    p.add_argument("--auth-file", required=True)
+    p.add_argument("--path", action="append", help="A object path to fuzz (repeatable)")
+    p.add_argument("--delay", type=float, default=1.0)
+    p.add_argument("--out", default="onyx-runs")
+    p.set_defaults(func=cmd_aggress)
 
     p = sub.add_parser("snapshot", help="Snapshot target surface; re-run to diff changes")
     p.add_argument("--scope", required=True)

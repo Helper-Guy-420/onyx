@@ -1,6 +1,6 @@
 {
-  "version": "1.12.0",
-  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.12.0.zip.b64",
-  "sha256": "c8c2ec98a0b5bd7ef0cbe4e05b25c71fbf86e36397f262598c76811c1ebfa941",
-  "notes": "Target brief command: intel + archived paths + rich surfaces"
+  "version": "1.13.0",
+  "zip_url": "https://raw.githubusercontent.com/Helper-Guy-420/onyx/main/dist/onyx-1.13.0.zip.b64",
+  "sha256": "2b0991b2e6c8660e1247c129b2eed4a751770941f3e8e068c340116a81de9fd0",
+  "notes": "Aggression pack: ID-format fuzz + header-trust probes as B"
 }
