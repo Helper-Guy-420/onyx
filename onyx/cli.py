@@ -33,6 +33,8 @@ from .report import generate_report
 from .scope import Scope, ScopeError
 from .setup import build_scope, write_scope
 from .demo import render_demo_check, run_demo_check, serve_demo
+from .evidence import render_evidence_pack
+from .resume import find_resume, fingerprint, save_checkpoint
 from .tools import run_all_tools
 from .updater import check_and_maybe_update, maybe_auto_update
 
@@ -219,7 +221,19 @@ def cmd_ab_swap(args) -> int:
             print("Onyx refused: cookie file is empty.", file=sys.stderr)
             return 2
     candidates = select_candidates(items, scope, args.allow_mutating, args.max, cookie_b)
-    print(f"{len(candidates)} candidate request(s) from account A will be "
+    print_id = fingerprint("ab-swap", {
+        "scope": str(Path(args.scope).resolve()),
+        "file": str(history.resolve()),
+        "auth_file": str(Path(args.auth_file).resolve()) if args.auth_file else "",
+        "cookie_file": str(Path(args.cookie_file).resolve()) if args.cookie_file else "",
+        "allow_mutating": args.allow_mutating, "max": args.max})
+    resume = find_resume(args.out, "ab-swap", print_id) if args.resume else None
+    start_index = int(resume.get("completed", 0)) if resume else 0
+    initial_results = resume.get("results", []) if resume else []
+    if resume:
+        print(f"Resuming interrupted A/B run at {start_index} of "
+              f"{len(candidates)} request(s).")
+    print(f"{len(candidates) - start_index} candidate request(s) from account A will be "
           f"replayed with account B's session against {scope.program}, "
           f"one every {max(0.5, args.delay):.1f}s"
           + ("" if args.allow_mutating else " (GET/HEAD only)") + ".")
@@ -243,16 +257,40 @@ def cmd_ab_swap(args) -> int:
             id_map[old] = new
     if id_map:
         print(f"ID substitution active: {id_map}")
-    results = run_swap(items, scope, cookie_b, delay=args.delay,
-                       allow_mutating=args.allow_mutating,
-                       max_requests=args.max, audit=audit, id_map=id_map)
+    state_path = run_dir / "resume-state.json"
+    save_checkpoint(state_path, command="ab-swap", print_id=print_id,
+                    completed=start_index, total=len(candidates),
+                    results=initial_results)
+    def checkpoint(completed, total, current):
+        save_checkpoint(state_path, command="ab-swap", print_id=print_id,
+                        completed=completed, total=total, results=current)
+    try:
+        results = run_swap(items, scope, cookie_b, delay=args.delay,
+                           allow_mutating=args.allow_mutating,
+                           max_requests=args.max, audit=audit, id_map=id_map,
+                           start_index=start_index,
+                           initial_results=initial_results,
+                           progress_callback=checkpoint)
+    except KeyboardInterrupt:
+        print("\nInterrupted. Progress was saved.")
+        print("Run the same command again with --resume to continue.")
+        return 130
+    save_checkpoint(state_path, command="ab-swap", print_id=print_id,
+                    completed=len(candidates), total=len(candidates),
+                    results=results, complete=True)
     report = run_dir / "ab-swap-report.md"
     report.write_text(render_swap_report(results, scope.program),
                       encoding="utf-8")
+    evidence = run_dir / "evidence-pack.md"
+    evidence.write_text(render_evidence_pack(
+        "A/B swap", scope.program,
+        [r for r in results if r["verdict"].startswith("CANDIDATE")]),
+        encoding="utf-8")
     found = sum(1 for r in results if r["verdict"].startswith("CANDIDATE"))
     print(f"Replayed {len(results)} request(s): {found} candidate(s) "
           f"returned 2xx as account B.")
     print(f"Report: {report}")
+    print(f"Evidence pack: {evidence}")
     return 0
 
 
@@ -294,17 +332,50 @@ def cmd_probe(args) -> int:
         extra += discovered_paths(load_history(Path(hist)))
     if extra:
         print(f"Plus {len(extra)} endpoint(s) discovered from history.")
-    results = run_probe(args.base, auth, scope,
-                        getattr(scope, "extra_headers", None),
-                        delay=args.delay, extra_paths=extra)
+    print_id = fingerprint("probe", {
+        "scope": str(Path(args.scope).resolve()), "base": args.base,
+        "auth_file": str(Path(args.auth_file).resolve()),
+        "history": [str(Path(h).resolve()) for h in (args.history or [])]})
+    resume = find_resume(args.out, "probe", print_id) if args.resume else None
+    start_index = int(resume.get("completed", 0)) if resume else 0
+    initial_results = resume.get("results", []) if resume else []
+    if resume:
+        print(f"Resuming interrupted probe at endpoint {start_index + 1}.")
     run_dir = _run_dir(args.out)
+    state_path = run_dir / "resume-state.json"
+    save_checkpoint(state_path, command="probe", print_id=print_id,
+                    completed=start_index, total=0,
+                    results=initial_results)
+    def checkpoint(completed, total, current):
+        save_checkpoint(state_path, command="probe", print_id=print_id,
+                        completed=completed, total=total, results=current)
+    try:
+        results = run_probe(args.base, auth, scope,
+                            getattr(scope, "extra_headers", None),
+                            delay=args.delay, extra_paths=extra,
+                            start_index=start_index,
+                            initial_results=initial_results,
+                            progress_callback=checkpoint)
+    except KeyboardInterrupt:
+        print("\nInterrupted. Progress was saved.")
+        print("Run the same command again with --resume to continue.")
+        return 130
+    save_checkpoint(state_path, command="probe", print_id=print_id,
+                    completed=len(results), total=len(results),
+                    results=results, complete=True)
     report = run_dir / "probe-report.md"
     report.write_text(render_probe(results, scope.program, args.base),
                       encoding="utf-8")
+    evidence = run_dir / "evidence-pack.md"
+    evidence.write_text(render_evidence_pack(
+        "Endpoint probe", scope.program,
+        [r for r in results if r["verdict"].startswith("CANDIDATE")]),
+        encoding="utf-8")
     cands = sum(1 for r in results if r["verdict"].startswith("CANDIDATE"))
     print(f"Probed {len(results)} endpoint(s): {cands} candidate(s) "
           "returned data.")
     print(f"Report: {report}")
+    print(f"Evidence pack: {evidence}")
     return 0
 
 
@@ -513,6 +584,7 @@ def main(argv=None) -> int:
     p.add_argument("--max", type=int, default=100, help="Maximum requests to replay")
     p.add_argument("--allow-mutating", action="store_true", help="Also replay POST/PUT/PATCH/DELETE (default: GET/HEAD only)")
     p.add_argument("--yes", action="store_true", help="Skip the send confirmation prompt")
+    p.add_argument("--resume", action="store_true", help="Resume the newest interrupted run with the same inputs")
     p.add_argument("--id-map", action="append", metavar="OLD=NEW",
                    help="Substitute IDs in URL/body (mass-assignment test); repeatable")
     p.set_defaults(func=cmd_ab_swap)
@@ -530,6 +602,7 @@ def main(argv=None) -> int:
     p.add_argument("--delay", type=float, default=1.0)
     p.add_argument("--history", action="append",
                    help="Burp export to mine for extra endpoints (repeatable)")
+    p.add_argument("--resume", action="store_true", help="Resume the newest interrupted probe with the same inputs")
     p.add_argument("--out", default="onyx-runs")
     p.set_defaults(func=cmd_probe)
 

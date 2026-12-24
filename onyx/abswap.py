@@ -145,12 +145,15 @@ def replay(item: dict, cookie_b: str, extra_headers: dict | None = None,
 
 def run_swap(items, scope, cookie_b, delay=1.0, allow_mutating=False,
              max_requests=100, audit=None, sleep=time.sleep,
-             sender=replay, id_map=None) -> list[dict]:
+             sender=replay, id_map=None, start_index=0,
+             initial_results=None, progress_callback=None) -> list[dict]:
     """Replay candidates as B. delay is floored at 0.5s (<=2 req/sec)."""
     delay = max(0.5, delay)
     candidates = select_candidates(items, scope, allow_mutating, max_requests, cookie_b)
-    results = []
+    results = list(initial_results or [])
     for i, it in enumerate(candidates):
+        if i < start_index:
+            continue
         if i:
             sleep(delay)
         try:
@@ -172,6 +175,8 @@ def run_swap(items, scope, cookie_b, delay=1.0, allow_mutating=False,
         if audit is not None:
             audit.log("ab_swap", method=it["method"].upper(), url=it["url"],
                       swap_status=status, verdict=verdict)
+        if progress_callback is not None:
+            progress_callback(i + 1, len(candidates), results)
     return results
 
 

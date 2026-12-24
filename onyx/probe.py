@@ -51,16 +51,21 @@ def discovered_paths(items: list[dict]) -> list[str]:
 
 def run_probe(base_url: str, auth: str, scope, extra_headers=None,
               delay: float = 1.0, sender=replay, sleep=time.sleep,
-              extra_paths: list[str] | None = None) -> list[dict]:
+              extra_paths: list[str] | None = None, start_index=0,
+              initial_results=None, progress_callback=None) -> list[dict]:
     delay = max(delay, 0.5)
-    results = []
+    results = list(initial_results or [])
     paths = list(ENDPOINTS) + [p for p in (extra_paths or [])
                                if p not in ENDPOINTS]
-    for path in paths:
+    for index, path in enumerate(paths):
+        if index < start_index:
+            continue
         url = urljoin(base_url.rstrip("/") + "/", path.lstrip("/"))
         if not scope.check(url)[0]:
             results.append({"url": url, "status": 0, "length": 0,
                             "preview": "", "verdict": "out of scope — skipped"})
+            if progress_callback is not None:
+                progress_callback(index + 1, len(paths), results)
             continue
         item = {"method": "GET", "url": url, "request": "GET / HTTP/1.1\n\n"}
         out = sender(item, auth, extra_headers)
@@ -77,6 +82,8 @@ def run_probe(base_url: str, auth: str, scope, extra_headers=None,
                         "preview": preview, "verdict": verdict,
                         "confidence": assess_confidence(
                             status, preview, "probe")})
+        if progress_callback is not None:
+            progress_callback(index + 1, len(paths), results)
         sleep(delay)
     return results
 

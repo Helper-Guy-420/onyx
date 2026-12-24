@@ -583,3 +583,49 @@ class TestBeginnerDemo(unittest.TestCase):
         self.assertEqual(result['empty']['label'], 'Low')
         self.assertEqual(result['blocked']['label'], 'Low')
         self.assertIn('127.0.0.1', render_demo_check(result))
+
+
+class TestResumeAndEvidence(unittest.TestCase):
+    def test_checkpoint_round_trip_and_resume_lookup(self):
+        from onyx.resume import find_resume, fingerprint, save_checkpoint
+        with tempfile.TemporaryDirectory() as tmp:
+            print_id = fingerprint('probe', {'base': 'https://app.example.com'})
+            path = Path(tmp) / '20261224T000000Z' / 'resume-state.json'
+            save_checkpoint(path, command='probe', print_id=print_id,
+                            completed=3, total=10,
+                            results=[{'url': 'https://app.example.com/a'}])
+            found = find_resume(tmp, 'probe', print_id)
+            self.assertEqual(found['completed'], 3)
+            save_checkpoint(path, command='probe', print_id=print_id,
+                            completed=10, total=10, results=[], complete=True)
+            self.assertIsNone(find_resume(tmp, 'probe', print_id))
+
+    def test_probe_resume_skips_completed_endpoints(self):
+        from onyx.probe import ENDPOINTS, run_probe
+        from onyx.scope import Scope
+        scope = Scope(program='t', authorized_targets=['app.example.com'],
+                      authorization_attestation='ok')
+        calls = []
+        def sender(item, auth, headers=None):
+            calls.append(item['url'])
+            return 403, 9, 'Forbidden'
+        initial = [{'url': 'old', 'status': 403, 'length': 9,
+                    'preview': '', 'verdict': 'blocked'}] * 2
+        results = run_probe('https://app.example.com', 'Cookie: b=2', scope,
+                            delay=0, sender=sender, sleep=lambda _: None,
+                            start_index=2, initial_results=initial)
+        self.assertEqual(len(calls), len(ENDPOINTS) - 2)
+        self.assertEqual(len(results), len(ENDPOINTS))
+
+    def test_evidence_pack_redacts_secrets(self):
+        from onyx.evidence import render_evidence_pack
+        pack = render_evidence_pack('A/B swap', 'Example', [{
+            'method': 'GET', 'url': 'https://app.example.com/notes/1',
+            'swap_status': 200, 'swap_length': 100,
+            'preview': 'Cookie: session=abc123 Authorization: Bearer xyz789',
+            'confidence': {'label': 'High', 'score': 80, 'why': 'Data returned.',
+                           'next_step': 'Verify ownership.'}}])
+        self.assertNotIn('abc123', pack)
+        self.assertNotIn('xyz789', pack)
+        self.assertIn('[REDACTED]', pack)
+        self.assertIn('Verification checklist', pack)
