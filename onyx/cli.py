@@ -91,6 +91,10 @@ def cmd_setup(args) -> int:
     print("Next, check a target with:")
     print(f"  python3 -m onyx validate-scope --scope {path} "
           f"--target https://{scope.authorized_targets[0].replace('*.', 'app.')}")
+    print("That check sends no requests. It only proves Onyx reads your")
+    print("scope file and recognizes the target as authorized.")
+    print("After that, open the start menu:")
+    print("  python3 -m onyx start")
     return 0
 
 

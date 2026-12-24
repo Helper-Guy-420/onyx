@@ -101,6 +101,16 @@ def render_doctor(checks: list[dict]) -> str:
         lines.append(f"[{mark}] {check['name']}: {check['detail']}")
         if not check["ok"] and check.get("fix"):
             lines.append(f"      Fix: {check['fix']}")
-    lines += ["", "Everything looks ready." if not problems else
-              f"{problems} thing(s) to fix above. Start with the first FIX line."]
+    if problems:
+        lines += ["",
+                  f"{problems} thing(s) to fix above. Start with the first FIX line.",
+                  "",
+                  "After fixing it, run Doctor again. Type:",
+                  "  python3 -m onyx doctor"]
+    else:
+        lines += ["",
+                  "Everything looks ready.",
+                  "",
+                  "Next, open the start menu. Type:",
+                  "  python3 -m onyx start"]
     return "\n".join(lines)

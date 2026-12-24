@@ -46,9 +46,15 @@ def _yes(answer: str) -> bool:
 def build_scope(input_fn=input, print_fn=print, today: date | None = None) -> dict:
     today = today or date.today()
     print_fn("Onyx guided setup")
-    print_fn("Answer in plain words. Onyx will write the scope file for you.")
+    print_fn("This creates a scope file: Onyx's permission boundary.")
+    print_fn("Onyx checks every target against this file before sending requests.")
+    print_fn("Answer in plain words. Onyx will write the file for you.")
     print_fn("Only list targets the program or owner has authorized you to test.")
+    print_fn("If a target is not clearly authorized, leave it out.")
     print_fn("")
+    print_fn("Step 1 of 5: Name the program or project.")
+    print_fn("Use the name from the bug bounty program, client, or your own lab.")
+    print_fn("Example: Example HackerOne program")
 
     program = ""
     while not program:
@@ -56,6 +62,12 @@ def build_scope(input_fn=input, print_fn=print, today: date | None = None) -> di
         if not program:
             print_fn("Please enter a name, for example: Example HackerOne program")
 
+    print_fn("")
+    print_fn("Step 2 of 5: List the exact authorized targets.")
+    print_fn("Copy these from the program's in-scope list. Do not guess.")
+    print_fn("Use hostnames only, for example: app.example.com, api.example.com")
+    print_fn("A wildcard like *.example.com means subdomains too; only use it")
+    print_fn("if the program explicitly allows wildcard subdomains.")
     targets = []
     while not targets:
         raw = _ask(
@@ -70,6 +82,11 @@ def build_scope(input_fn=input, print_fn=print, today: date | None = None) -> di
         elif not targets:
             print_fn("Please enter at least one authorized target.")
 
+    print_fn("")
+    print_fn("Step 3 of 5: List anything that is OUT of scope.")
+    print_fn("Examples: a production site, a third-party service, or a host")
+    print_fn("the program says never to test. Exclusions always win in Onyx.")
+    print_fn("Leave this blank only if the program lists no exclusions.")
     exclusions = _targets(_ask(
         input_fn,
         "Targets that are OUT of scope, separated by commas "
@@ -80,6 +97,10 @@ def build_scope(input_fn=input, print_fn=print, today: date | None = None) -> di
             "These targets are both authorized and excluded: "
             + ", ".join(overlap))
 
+    print_fn("")
+    print_fn("Step 4 of 5: Set how long this authorization lasts.")
+    print_fn("Onyx will refuse targets outside this date window.")
+    print_fn("Use the program's dates if it gives them. 365 is only a default.")
     while True:
         days_raw = _ask(input_fn, "How many days is this authorization good for?",
                         "365")
@@ -93,13 +114,20 @@ def build_scope(input_fn=input, print_fn=print, today: date | None = None) -> di
             continue
         break
 
+    print_fn("")
+    print_fn("Step 5 of 5: Decide whether polite crawling is pre-approved.")
+    print_fn("Crawling means Onyx follows links on the authorized target to")
+    print_fn("map pages, slowly and within scope. Say no if you are unsure;")
+    print_fn("Onyx will ask before crawling instead.")
     preapproved = []
     if _yes(_ask(input_fn,
                  "Pre-approve polite crawling of these targets? (y/N)", "N")):
         preapproved.append("crawl")
 
     print_fn("")
-    print_fn("Please check this carefully:")
+    print_fn("Review step: Please check this carefully before confirming.")
+    print_fn("Onyx will only test the authorized targets below, during the")
+    print_fn("window below, and exclusions will still block matching targets.")
     print_fn(f"  Program: {program}")
     print_fn(f"  Authorized: {', '.join(targets)}")
     print_fn(f"  Excluded: {', '.join(exclusions) or '(none)'}")
